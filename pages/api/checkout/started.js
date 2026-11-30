@@ -15,7 +15,7 @@
 // Antwoordt altijd snel { ok: true }; fouten blokkeren de checkout nooit.
 import { trackEvent, klaviyoConfigured } from "../../../lib/klaviyo";
 import { bump, redis, storeConfigured } from "../../../lib/portal-store";
-import { getProduct } from "../../../lib/checkout";
+import { getProduct, orderCurrency } from "../../../lib/checkout";
 
 const CHECKOUT_BASE = process.env.CHECKOUT_URL || "https://checkout.getjustjenny.com/";
 export const RECOVERY_CODE = process.env.CHECKOUT_RECOVERY_CODE || "BENTORNATO20";
@@ -58,8 +58,10 @@ export default async function handler(req, res) {
     if (!klaviyoConfigured()) return res.status(200).json({ ok: true });
 
     // Terugkeerlinks: zelfde bundel, e-mail ingevuld, oorspronkelijke advertentie-tracking behouden
-    const url = new URL(CHECKOUT_BASE);
-    if (product.key !== "neurotone") url.searchParams.set("p", product.key);
+    const url = new URL(product.abandonedUrl || CHECKOUT_BASE);
+    if (product.key !== "neurotone" && !product.abandonedUrl) url.searchParams.set("p", product.key);
+    const cur = orderCurrency(product, b.currency);
+    if (product.localCurrency && cur !== "usd") url.searchParams.set("cur", cur);
     url.searchParams.set("b", pack);
     url.searchParams.set("email", email);
     const track = b.track && typeof b.track === "object" ? b.track : {};
@@ -75,7 +77,9 @@ export default async function handler(req, res) {
 
     // Eén event per adres per half uur (dubbele invoer/verversen telt niet opnieuw)
     const slot = Math.floor(Date.now() / (30 * 60000));
-    const eventName = product.key === "neurotone" ? "Started Checkout" : `${product.title} Started Checkout`;
+    const eventName = product.abandonedEvent || (product.key === "neurotone" ? "Started Checkout" : `${product.title} Started Checkout`);
+    const sym = { usd: "$", gbp: "\u00a3", cad: "CA$", aud: "A$", nzd: "NZ$", eur: "\u20ac" }[cur] || "$";
+    const disp = (c) => sym + (c / 100).toFixed(2);
     await trackEvent(eventName, email, {
       first_name: String(b.first_name || "").trim().slice(0, 60),
       pack: Number(pack),
@@ -83,11 +87,12 @@ export default async function handler(req, res) {
       product: product.key === "neurotone" ? "Neurotone Drops" : product.title,
       price: money(bundle.price),
       compare_at: money(bundle.compare),
-      image_url: IMG + (PACK_IMG[product.key] || PACK_IMG.neurotone)[pack],
+      image_url: product.abandonedImages ? product.abandonedImages[pack] : IMG + (PACK_IMG[product.key] || PACK_IMG.neurotone)[pack],
       checkout_url: url.toString(),
-      checkout_url_gift: gift.toString(),
-      checkout_url_bonus: bonus.toString(),
-      discount_code: RECOVERY_CODE,
+      ...(product.abandonedUrl
+        ? { currency: cur.toUpperCase(), price_display: disp(bundle.price), compare_display: disp(bundle.compare), bags: bundle.qty,
+            gifts: (bundle.gifts || []).map((g) => g.title.replace(/^FREE\s+/i, "")).join(" + ") }
+        : { checkout_url_gift: gift.toString(), checkout_url_bonus: bonus.toString(), discount_code: RECOVERY_CODE }),
     }, { value: bundle.price / 100, uniqueId: `checkout-${product.key}-${email}-${slot}` });
     return res.status(200).json({ ok: true });
   } catch (e) {

@@ -1766,7 +1766,7 @@ function sendStartedCheckout() {
     _sentEmails.add(em);
     fetch('/api/checkout/started', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-      body: JSON.stringify({ email: em, pack, product: PRODUCT_KEY, first_name: ($('#first-name') && $('#first-name').value.trim()) || '', track: attribution(), gift: GIFT, bonus: BONUS }),
+      body: JSON.stringify({ email: em, pack, product: PRODUCT_KEY, first_name: ($('#first-name') && $('#first-name').value.trim()) || '', track: attribution(), gift: GIFT, bonus: BONUS, ...(LOCAL_CUR ? { currency: LOCAL_CUR } : {}) }),
     }).catch(() => {});
   } catch (e) {}
 }
