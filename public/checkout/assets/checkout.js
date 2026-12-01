@@ -919,8 +919,8 @@ function initCardElements() {
   // Split card elements inside our own Shopify-style markup
   const elementsCard = stripe.elements({ locale: IS_US ? 'en' : 'it' });
   cardNumber = elementsCard.create('cardNumber', { style: cardStyle, placeholder: L('Numero della carta', 'Card number'), showIcon: false });
-  const cardExpiry = elementsCard.create('cardExpiry', { style: cardStyle, placeholder: 'Scadenza (MM/AA)' });
-  const cardCvc = elementsCard.create('cardCvc', { style: cardStyle, placeholder: 'Codice CVV' });
+  const cardExpiry = elementsCard.create('cardExpiry', { style: cardStyle, placeholder: L('Scadenza (MM/AA)', 'Expiration (MM/YY)') });
+  const cardCvc = elementsCard.create('cardCvc', { style: cardStyle, placeholder: L('Codice CVV', 'Security code') });
   $$('.cc-ph').forEach(el => el.remove()); // eigen placeholders weg; Stripe toont zijn eigen tekst
   cardNumber.mount('#card-number');
   cardExpiry.mount('#card-expiry');
