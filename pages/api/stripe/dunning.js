@@ -17,7 +17,9 @@
 import crypto from "crypto";
 import { runDunning, enrollOpenFailures, cancelNoRetryFailures, ladderReport } from "../../../lib/stripe-dunning";
 
-export const config = { maxDuration: 60 };
+export const config = { maxDuration: 300 };
+// Nieuwe pogingen starten tot zoveel ms na de start; daarna afronden binnen de 300 s (rest → volgende run)
+const BUDGET_MS = 230000;
 
 const SESSION_SECRET = process.env.SESSION_SECRET || process.env.SHOPIFY_CLIENT_SECRET || "";
 function dashboardSession(req) {
@@ -41,6 +43,7 @@ export default async function handler(req, res) {
 
   const q = req.query || {};
   const dry = q.dry === "1";
+  const deadline = Date.now() + BUDGET_MS;
   try {
     // Vanuit het dashboard: alleen doen wat expliciet gevraagd wordt (zonder parameters = droge run)
     if (fromDashboard && !fromCron) {
@@ -48,7 +51,7 @@ export default async function handler(req, res) {
       if (q.enroll === "1") out.enroll = await enrollOpenFailures({ dry });
       if (q.noretry === "1") out.noretry = await cancelNoRetryFailures({ dry });
       if (q.report === "1") out.report = await ladderReport({ days: parseInt(q.days || "90", 10) || 90 });
-      if (q.run === "1" && !dry) out.run = await runDunning({ force: q.force === "1" });
+      if (q.run === "1" && !dry) out.run = await runDunning({ force: q.force === "1", deadline });
       else out.status = await runDunning({ dry: true });
       return res.status(200).json(out);
     }
@@ -56,7 +59,7 @@ export default async function handler(req, res) {
     // (poging 1 = vandaag), daarna de pogingen van vandaag doen.
     const enroll = dry ? null : await enrollOpenFailures({}).catch((e) => ({ ok: false, error: e.message }));
     if (enroll?.enrolled?.length) console.log("dunning enroll:", JSON.stringify(enroll.enrolled));
-    const out = await runDunning({ dry, force: q.force === "1" });
+    const out = await runDunning({ dry, force: q.force === "1", deadline });
     if (out.attempted?.length) console.log("dunning:", JSON.stringify(out.attempted));
     return res.status(200).json({ ...out, enroll });
   } catch (e) {
