@@ -30,7 +30,7 @@
     },
     {
       "path": "/api/stripe/dunning",
-      "schedule": "5 9 * * *"
+      "schedule": "5 9,13,17 * * *"
     }
   ]
 }
