@@ -1933,6 +1933,18 @@ document.addEventListener('DOMContentLoaded', () => {
           c: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#111" d="M12 2l8 3v6c0 5-3.4 9.2-8 11-4.6-1.8-8-6-8-11V5z"/><path d="M8.2 12l2.7 2.6 4.9-5.1" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
         };
         ben.innerHTML = '<span>' + I.g + '90-Day Guarantee</span><i></i><span>' + I.s + 'Fast US Shipping</span><i></i><span>' + I.c + 'Secure Checkout</span>';
+        // Hemorrhoids: Trustpilot-score bovenaan + 3 zekerheden met blauwe lijniconen (gekozen 8 dec 2026, variant 3)
+        if (PRODUCT_KEY === 'hemorrhoids') {
+          const SV = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="#3440CF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+          j.className = 'jh-tp';
+          j.innerHTML = '<b>Excellent</b><span class="tp-st">' + '<i>★</i>'.repeat(5) + '</span><span>928 reviews on</span><svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px"><path fill="#00B67A" d="M12 1.5l2.9 7.6 8.1.4-6.3 5.1 2.1 7.9L12 18l-6.8 4.5 2.1-7.9L1 9.5l8.1-.4z"/></svg><b>Trustpilot</b>';
+          ben.innerHTML = '<span>' + SV('<path d="M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>') + '90-Day Guarantee</span><i></i><span>'
+            + SV('<path d="M12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/>') + 'Discreet Shipping</span><i></i><span>'
+            + SV('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>') + 'Secure Checkout</span>';
+          st.textContent += '.jh{background:#fff}.jh-tp{display:flex;justify-content:center;align-items:center;gap:7px;margin:0 auto 8px;font-size:14px;color:#15174A;white-space:nowrap}.jh-tp b{font-weight:700}.jh-tp .tp-st{display:inline-flex;gap:2px}.jh-tp .tp-st i{width:17px;height:17px;background:#00B67A;color:#fff;display:grid;place-items:center;font-style:normal;font-size:11px}'
+            + '.jh .jh-ben span{color:#15174A;font-weight:500}.jh .jh-ben i{width:1px!important;background:#C9CCE6!important}'
+            + '@media(max-width:640px){.jh-tp{font-size:12px;gap:5px}.jh-tp .tp-st i{width:15px;height:15px;font-size:10px}}';
+        }
       }
       // Vertrouwensblok: rechts onder de kortingscode/totalen (desktop) en horizontaal vlak boven de knop (mobiel)
       const TI = [
