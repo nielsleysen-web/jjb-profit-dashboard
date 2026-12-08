@@ -39,7 +39,7 @@ const PRODUCT_KEY = (/hemorrhoids-b/i.test(location.pathname) || _pq === 'hemorr
   : (/urinapatches/i.test(location.pathname) || _pq === 'urinapatches') ? 'urinapatches'
   : (/pumpkinseed/i.test(location.pathname) || _pq === 'pumpkinseed') ? 'pumpkinseed'
   : (/ceylon/i.test(location.pathname) || _pq === 'ceylon') ? 'ceylon' : 'neurotone';
-const HEMO = HEMO || PRODUCT_KEY === 'hemorrhoidsb'; // Hemorrhoids, offer A of B
+const HEMO = PRODUCT_KEY === 'hemorrhoids' || PRODUCT_KEY === 'hemorrhoidsb'; // Hemorrhoids, offer A of B
 /* A/B-test 3D Secure: de aparte links checkout.getjustjenny.com/3ds, /lubrisense/3ds, /magnesium/3ds en /emorroidi/3ds
    (of ?ab=3ds) → debit- en prepaidkaarten krijgen bij de eerste betaling een verplichte 3DS-bevestiging.
    De gewone links werken exact zoals voorheen. */
