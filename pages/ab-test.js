@@ -7,7 +7,7 @@
 
 import { useState, useEffect } from "react";
 
-const FOCUS = ["neurodrops", "lubrisense", "shop.getjustjenny.com"]; // standaard alleen deze funnel(s) tonen; "Alle tests" toont de rest
+const FOCUS = ["shop.getjustjenny.com"]; // alleen deze test tonen (oude tests verborgen op vraag van Niels, 8 dec 2026; data blijft bewaard)
 
 const ui = {
   page: { padding: "28px 36px", background: "#f7f8fa", minHeight: "100vh", fontFamily: "Inter, system-ui, -apple-system, sans-serif", color: "#0f172a" },
@@ -290,7 +290,7 @@ function CheckoutFlow({ flow, seg }) {
 
 export default function AbTest() {
   const [preset, setPreset] = useState(null); // "start" | aantal dagen
-  const [all, setAll] = useState(false);
+  const all = false;
   const [settings, setSettings] = useState(null);
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
@@ -336,7 +336,6 @@ export default function AbTest() {
             <button key={k} onClick={() => setPreset(k)} style={{ padding: "7px 12px", borderRadius: "999px", border: "1px solid #e2e6ec", background: preset === k ? "#0f172a" : "#fff", color: preset === k ? "#fff" : "#334155", fontWeight: 600, fontSize: "12px", cursor: "pointer" }}>{l}</button>
           ))}
           <span style={{ width: "1px", height: "20px", background: "#e2e6ec", margin: "0 6px" }} />
-          <button onClick={() => setAll(!all)} style={{ padding: "7px 12px", borderRadius: "999px", border: "1px solid #e2e6ec", background: all ? "#0f172a" : "#fff", color: all ? "#fff" : "#334155", fontWeight: 600, fontSize: "12px", cursor: "pointer" }}>{all ? "Alle tests" : "Subscription offer"}</button>
         </div>
       </div>
 
