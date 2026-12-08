@@ -62,6 +62,7 @@ async function mget(keys) {
 const SETTINGS_KEY = "ab:settings";
 const DEFAULTS = {
   "try.getjustjenny.com/neurodrops": { start: "2026-10-05", names: { control: "Original ABV", challenger: "Customer Data Adjustment" } },
+  "shop.getjustjenny.com/": { start: "2026-12-08", control: "offer-a", labels: { "offer-a": "Offer A: Buy 1/2/3 + cadeaus", "offer-b": "Offer B: Buy 1 Get 1 / Buy 2 Get 2" } },
 };
 async function getSettings() {
   const raw = (await redis([["HGETALL", SETTINGS_KEY]]))[0]?.result || [];
