@@ -284,11 +284,12 @@ const PACKS_CAYENNE = {
 };
 const HMO = 'https://cannella.getjustjenny.com/dailytwo/assets/uploads/';
 const PACKS_HEMORRHOIDS = {
-  1: { label: '1x Hemorrhoids Capsules', amount: 2995, compare: 6000, save: 3005, savePct: 50, img: HMO + 'ed-img-7.webp?v=c1' },
+  1: { label: '1x Hemorrhoids Capsules', amount: 2995, compare: 6000, save: 3005, savePct: 50, img: HMO + 'ed-img-7.webp?v=c1',
+    gifts: [{ name: 'Discreet Shipping', sub: 'Free with your order', value: 495, img: HMO + 'gift-10.webp?v=1' }] },
   3: { label: '2x Hemorrhoids Capsules', amount: 5495, compare: 12000, save: 6505, savePct: 54, img: HMO + 'ed-img-8.webp?v=c1',
-    gifts: [{ name: 'Habit Tracker', sub: 'Free gift with your order', value: null, img: HMO + 'gift-11.webp?v=1' }] },
+    gifts: [{ name: 'Discreet Shipping', sub: 'Free with your order', value: 495, img: HMO + 'gift-10.webp?v=1' }, { name: 'Habit Tracker', sub: 'Free gift with your order', value: 995, img: HMO + 'gift-11.webp?v=1' }] },
   5: { label: '3x Hemorrhoids Capsules', amount: 7495, compare: 18000, save: 10505, savePct: 58, img: HMO + 'ed-img-9.webp?v=c1',
-    gifts: [{ name: 'Habit Tracker', sub: 'Free gift with your order', value: null, img: HMO + 'gift-11.webp?v=1' }, { name: 'Discreet Travel Box', sub: 'Free gift with your order', value: 2995, img: HMO + 'gift-12.webp?v=1' }] },
+    gifts: [{ name: 'Discreet Shipping', sub: 'Free with your order', value: 495, img: HMO + 'gift-10.webp?v=1' }, { name: 'Habit Tracker', sub: 'Free gift with your order', value: 995, img: HMO + 'gift-11.webp?v=1' }, { name: 'Discreet Travel Box', sub: 'Free gift with your order', value: 2995, img: HMO + 'gift-12.webp?v=1' }] },
 };
 const PACKS = PRODUCT_KEY === 'hemorrhoids' ? PACKS_HEMORRHOIDS : PRODUCT_KEY === 'cayenne' ? PACKS_CAYENNE : PRODUCT_KEY === 'sageleaf' ? PACKS_SAGELEAF : PRODUCT_KEY === 'pumpkinoil' ? PACKS_PUMPKINOIL : PRODUCT_KEY === 'ceylon' ? PACKS_CEYLON : PRODUCT_KEY === 'lubrisense' ? PACKS_LUBRISENSE : PRODUCT_KEY === 'magnesium' ? PACKS_MAGNESIUM : PRODUCT_KEY === 'emorroidi' ? PACKS_EMORROIDI : PRODUCT_KEY === 'urinapatches' ? PACKS_URINAPATCHES : PRODUCT_KEY === 'pumpkinseed' ? PACKS_PUMPKINSEED : PACKS_NEUROTONE;
 // Verzendopties — moeten gelijk zijn aan SHIPPING in lib/checkout.js
