@@ -47,6 +47,8 @@ const TDS_VARIANT = /\/3ds\/?$/i.test(location.pathname) || new URLSearchParams(
 const MARKET = (PRODUCT_KEY === 'pumpkinoil' || PRODUCT_KEY === 'sageleaf' || PRODUCT_KEY === 'cayenne' || PRODUCT_KEY === 'hemorrhoids' || /(^|\/)en(\/|\.html|$)/i.test(location.pathname)) ? 'us'
   : (/(^|\/)nl(\/|\.html|$)/i.test(location.pathname) || new URLSearchParams(location.search).get('m') === 'nl') ? 'nl' : 'it';
 const IS_NL = MARKET === 'nl';
+// Hemorrhoids: geen kortingscode in de checkout (8 dec 2026) → knop + veld + melding verborgen (mobiel én overzicht)
+if (PRODUCT_KEY === 'hemorrhoids') { const _st = document.createElement('style'); _st.textContent = '.add-discount,.discount-row,.discount-msg{display:none!important}'; document.head.appendChild(_st); }
 const IS_US = MARKET === 'us';
 // Lokale munt (alleen Cayenne): ?cur= wordt door de middleware gezet op basis van het land van het IP-adres. Zelfde cijfer, andere munt.
 const LOCAL_CUR = PRODUCT_KEY === 'cayenne' && ['gbp', 'cad', 'aud', 'nzd'].includes((new URLSearchParams(location.search).get('cur') || '').toLowerCase())

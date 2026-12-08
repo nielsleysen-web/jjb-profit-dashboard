@@ -232,6 +232,7 @@ h2 + .fld { margin-top: 0; }
 .prod-price .permo { font-size: 12px; color: var(--muted); }
 
 .discount-row { display: flex; gap: 10px; margin-top: 20px; }
+.discount-row[hidden] { display: none; }
 .discount-row .fld { flex: 1; margin-top: 0; }
 .fld-discount input { background: #fff; }
 .apply-btn {
