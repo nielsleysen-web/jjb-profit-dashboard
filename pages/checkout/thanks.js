@@ -10,7 +10,7 @@ const PURPLE = "#5433eb";
 const SGL = "https://cannella.getjustjenny.com/sage/assets/uploads/";
 const CYA = "https://cannella.getjustjenny.com/cayenne/assets/";
 const HMO = "https://cannella.getjustjenny.com/dailytwo/assets/uploads/";
-const IMGS_BY = { hemorrhoids: { 1: HMO + "ed-img-7.webp?v=c1", 2: HMO + "ed-img-8.webp?v=c1", 3: HMO + "ed-img-9.webp?v=c1" }, cayenne: { 1: CYA + "pouch.webp", 3: CYA + "bundle-2-jar.webp", 5: CYA + "bundle-3-gifts.webp" }, sageleaf: { 1: SGL + "ed-pic-8.webp?v=c1", 3: SGL + "ed-pic-9.webp?v=c1", 5: SGL + "ed-pic-10.webp?v=c1" } };
+const IMGS_BY = { hemorrhoidsb: { 1: HMO + "ed-img-7.webp?v=c1", 2: HMO + "ed-img-8.webp?v=c1", 4: "https://cannella.getjustjenny.com/dailytwo/assets/bottles4.webp" }, hemorrhoids: { 1: HMO + "ed-img-7.webp?v=c1", 2: HMO + "ed-img-8.webp?v=c1", 3: HMO + "ed-img-9.webp?v=c1" }, cayenne: { 1: CYA + "pouch.webp", 3: CYA + "bundle-2-jar.webp", 5: CYA + "bundle-3-gifts.webp" }, sageleaf: { 1: SGL + "ed-pic-8.webp?v=c1", 3: SGL + "ed-pic-9.webp?v=c1", 5: SGL + "ed-pic-10.webp?v=c1" } };
 const IMGS = { 1: "https://cannella.getjustjenny.com/assets/offer/zakje-1x.webp?v=o1", 3: "https://cannella.getjustjenny.com/assets/offer/zakjes-3x.webp?v=o1", 5: "https://cannella.getjustjenny.com/assets/offer/zakjes-5x.webp?v=o1" };
 const COUNTRY = { US: "United States", CA: "Canada", GB: "United Kingdom", AU: "Australia", NZ: "New Zealand" };
 const BRAND = { amex: "American Express", visa: "Visa", mastercard: "Mastercard", maestro: "Maestro", discover: "Discover", jcb: "JCB", unionpay: "UnionPay", diners: "Diners Club" };

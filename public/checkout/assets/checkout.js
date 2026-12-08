@@ -28,7 +28,8 @@ const CONFIG = {
    checkout.getjustjenny.com/lubrisense  (of /checkout?p=lubrisense) → LubriSense met een eigen membership.
    Bedragen moeten gelijk zijn aan PRODUCTS in lib/checkout.js. */
 const _pq = (new URLSearchParams(location.search).get('p') || '').toLowerCase();
-const PRODUCT_KEY = (/hemorrhoids/i.test(location.pathname) || _pq === 'hemorrhoids') ? 'hemorrhoids' // Diosmin + Hesperidin Hemorrhoids Capsules (Engels, USD, refill elke 28 dagen)
+const PRODUCT_KEY = (/hemorrhoids-b/i.test(location.pathname) || _pq === 'hemorrhoidsb') ? 'hemorrhoidsb' // Hemorrhoids offer B (A/B-test: Buy 1 / B1G1 / B2G2)
+  : (/hemorrhoids/i.test(location.pathname) || _pq === 'hemorrhoids') ? 'hemorrhoids' // Diosmin + Hesperidin Hemorrhoids Capsules (Engels, USD, refill elke 28 dagen)
   : (/cayenne/i.test(location.pathname) || _pq === 'cayenne') ? 'cayenne' // Cayenne Pepper Softgels (Engels, USD, refill elke 28 dagen)
   : (/sageleaf/i.test(location.pathname) || _pq === 'sageleaf') ? 'sageleaf' // Sage Leaf Extract (Engels, USD, refill elke 28 dagen)
   : (/pumpkinoil/i.test(location.pathname) || _pq === 'pumpkinoil' || /(^|\/)en(\/|\.html|$)/i.test(location.pathname)) ? 'pumpkinoil' // /en/… = Engelse USD-checkout
@@ -38,17 +39,18 @@ const PRODUCT_KEY = (/hemorrhoids/i.test(location.pathname) || _pq === 'hemorrho
   : (/urinapatches/i.test(location.pathname) || _pq === 'urinapatches') ? 'urinapatches'
   : (/pumpkinseed/i.test(location.pathname) || _pq === 'pumpkinseed') ? 'pumpkinseed'
   : (/ceylon/i.test(location.pathname) || _pq === 'ceylon') ? 'ceylon' : 'neurotone';
+const HEMO = HEMO || PRODUCT_KEY === 'hemorrhoidsb'; // Hemorrhoids, offer A of B
 /* A/B-test 3D Secure: de aparte links checkout.getjustjenny.com/3ds, /lubrisense/3ds, /magnesium/3ds en /emorroidi/3ds
    (of ?ab=3ds) → debit- en prepaidkaarten krijgen bij de eerste betaling een verplichte 3DS-bevestiging.
    De gewone links werken exact zoals voorheen. */
 const TDS_VARIANT = /\/3ds\/?$/i.test(location.pathname) || new URLSearchParams(location.search).get('ab') === '3ds';
 // Markt: 'nl' (NL/BE: /nl/<product> of nl.html — iDEAL + Bancontact + kaart via het Payment Element, SEPA-rebills) of 'it'
 // 'us': Engelstalige USD-checkout (en.html, checkout.getjustjenny.com/en/pumpkinoil) — US/CA/UK/AU/NZ (Shopify-markt "Big 5")
-const MARKET = (PRODUCT_KEY === 'pumpkinoil' || PRODUCT_KEY === 'sageleaf' || PRODUCT_KEY === 'cayenne' || PRODUCT_KEY === 'hemorrhoids' || /(^|\/)en(\/|\.html|$)/i.test(location.pathname)) ? 'us'
+const MARKET = (PRODUCT_KEY === 'pumpkinoil' || PRODUCT_KEY === 'sageleaf' || PRODUCT_KEY === 'cayenne' || HEMO || /(^|\/)en(\/|\.html|$)/i.test(location.pathname)) ? 'us'
   : (/(^|\/)nl(\/|\.html|$)/i.test(location.pathname) || new URLSearchParams(location.search).get('m') === 'nl') ? 'nl' : 'it';
 const IS_NL = MARKET === 'nl';
 // Hemorrhoids: geen kortingscode in de checkout (8 dec 2026) → knop + veld + melding verborgen (mobiel én overzicht)
-if (PRODUCT_KEY === 'hemorrhoids') { const _st = document.createElement('style'); _st.textContent = '.add-discount,.discount-row,.discount-msg{display:none!important}'; document.head.appendChild(_st); }
+if (HEMO) { const _st = document.createElement('style'); _st.textContent = '.add-discount,.discount-row,.discount-msg{display:none!important}'; document.head.appendChild(_st); }
 const IS_US = MARKET === 'us';
 // Lokale munt (alleen Cayenne): ?cur= wordt door de middleware gezet op basis van het land van het IP-adres. Zelfde cijfer, andere munt.
 const LOCAL_CUR = PRODUCT_KEY === 'cayenne' && ['gbp', 'cad', 'aud', 'nzd'].includes((new URLSearchParams(location.search).get('cur') || '').toLowerCase())
@@ -135,6 +137,14 @@ const PRODUCT_CONFIG = {
     PAY_LABEL: 'Complete order',
   },
   // Diosmin + Hesperidin Hemorrhoids Capsules (Engels, USD): REFILL zoals Cayenne, blauw
+  hemorrhoidsb: {
+    PRODUCT_NAME: 'Diosmin + Hesperidin Hemorrhoids Capsules',
+    SUCCESS_PATH: '/checkout/thanks',
+    MEMBERSHIP_NAME: 'Just Jenny Hemorrhoids Refill Plan',
+    META_CONTENT_IDS: ['10759731052810'],
+    TRIAL_DAYS: 28, CYCLE_DAYS: 28, MEMBERSHIP_CENTS: 3995, REFILL: true, INS_CENTS: 295,
+    PAY_LABEL: 'Complete Order',
+  },
   hemorrhoids: {
     PRODUCT_NAME: 'Diosmin + Hesperidin Hemorrhoids Capsules',
     SUCCESS_PATH: '/checkout/thanks',
@@ -283,6 +293,7 @@ const PACKS_CAYENNE = {
     gifts: [{ name: 'Bamboo Lid Glass Jar', sub: 'Free gift with your order', value: 1199, img: CYA + 'jar.webp' }, { name: 'On-the-Go Softgel Case', sub: 'Free gift with your order', value: 1199, img: CYA + 'softgel-case.webp' }] },
 };
 const HMO = 'https://cannella.getjustjenny.com/dailytwo/assets/uploads/';
+const HSHIP = { name: 'Discreet Shipping', sub: 'Free with your order', value: 495, img: HMO + 'gift-10.webp?v=1' };
 const PACKS_HEMORRHOIDS = {
   1: { label: '1x Hemorrhoids Capsules', amount: 2995, compare: 6000, save: 3005, savePct: 50, img: HMO + 'ed-img-7.webp?v=c1',
     gifts: [{ name: 'Discreet Shipping', sub: 'Free with your order', value: 495, img: HMO + 'gift-10.webp?v=1' }] },
@@ -291,7 +302,12 @@ const PACKS_HEMORRHOIDS = {
   5: { label: '3x Hemorrhoids Capsules', amount: 7495, compare: 18000, save: 10505, savePct: 58, img: HMO + 'ed-img-9.webp?v=c1',
     gifts: [{ name: 'Discreet Shipping', sub: 'Free with your order', value: 495, img: HMO + 'gift-10.webp?v=1' }, { name: 'Habit Tracker', sub: 'Free gift with your order', value: 995, img: HMO + 'gift-11.webp?v=1' }, { name: 'Discreet Travel Box', sub: 'Free gift with your order', value: 2995, img: HMO + 'gift-12.webp?v=1' }] },
 };
-const PACKS = PRODUCT_KEY === 'hemorrhoids' ? PACKS_HEMORRHOIDS : PRODUCT_KEY === 'cayenne' ? PACKS_CAYENNE : PRODUCT_KEY === 'sageleaf' ? PACKS_SAGELEAF : PRODUCT_KEY === 'pumpkinoil' ? PACKS_PUMPKINOIL : PRODUCT_KEY === 'ceylon' ? PACKS_CEYLON : PRODUCT_KEY === 'lubrisense' ? PACKS_LUBRISENSE : PRODUCT_KEY === 'magnesium' ? PACKS_MAGNESIUM : PRODUCT_KEY === 'emorroidi' ? PACKS_EMORROIDI : PRODUCT_KEY === 'urinapatches' ? PACKS_URINAPATCHES : PRODUCT_KEY === 'pumpkinseed' ? PACKS_PUMPKINSEED : PACKS_NEUROTONE;
+const PACKS_HEMORRHOIDS_B = { // offer B: 1 / Buy 1 Get 1 / Buy 2 Get 2 (?b=1/3/5)
+  1: { label: '1x Hemorrhoids Capsules', amount: 3995, compare: 4995, save: 1000, savePct: 20, img: HMO + 'ed-img-7.webp?v=c1', gifts: [HSHIP] },
+  3: { label: 'Buy 1 Get 1 FREE (2 bottles)', amount: 3995, compare: 9990, save: 5995, savePct: 60, img: HMO + 'ed-img-8.webp?v=c1', gifts: [HSHIP] },
+  5: { label: 'Buy 2 Get 2 FREE (4 bottles)', amount: 7995, compare: 19980, save: 11985, savePct: 60, img: 'https://cannella.getjustjenny.com/dailytwo/assets/bottles4.webp', gifts: [HSHIP] },
+};
+const PACKS = PRODUCT_KEY === 'hemorrhoidsb' ? PACKS_HEMORRHOIDS_B : PRODUCT_KEY === 'hemorrhoids' ? PACKS_HEMORRHOIDS : PRODUCT_KEY === 'cayenne' ? PACKS_CAYENNE : PRODUCT_KEY === 'sageleaf' ? PACKS_SAGELEAF : PRODUCT_KEY === 'pumpkinoil' ? PACKS_PUMPKINOIL : PRODUCT_KEY === 'ceylon' ? PACKS_CEYLON : PRODUCT_KEY === 'lubrisense' ? PACKS_LUBRISENSE : PRODUCT_KEY === 'magnesium' ? PACKS_MAGNESIUM : PRODUCT_KEY === 'emorroidi' ? PACKS_EMORROIDI : PRODUCT_KEY === 'urinapatches' ? PACKS_URINAPATCHES : PRODUCT_KEY === 'pumpkinseed' ? PACKS_PUMPKINSEED : PACKS_NEUROTONE;
 // Verzendopties — moeten gelijk zijn aan SHIPPING in lib/checkout.js
 const SHIP = {
   free:    { cents: 0,   title: T.shipFree },
@@ -417,7 +433,7 @@ function renderSummaries() {
     if (P.gifts) { let after = slot.querySelector('.prod-row'); P.gifts.forEach(g => { if (!after) return; const r = document.createElement('div'); r.className = 'prod-row jj-gift-line';
       r.innerHTML = '<div class="prod-thumb"><img src="' + g.img + '" alt="" style="object-fit:cover;background:#fff"><span class="qty-badge">1</span></div>'
         + '<div class="prod-info"><div class="prod-name">' + g.name + '</div><div class="prod-variant">' + g.sub + '</div></div>'
-        + '<div class="prod-price">' + (g.value ? '<span class="compare">' + money(g.value) + '</span>' : '') + '<span class="actual"><span style="color:' + (PRODUCT_KEY === 'hemorrhoids' ? '#3440CF' : '#8E1B20') + ';font-weight:700">FREE</span></span></div>';
+        + '<div class="prod-price">' + (g.value ? '<span class="compare">' + money(g.value) + '</span>' : '') + '<span class="actual"><span style="color:' + (HEMO ? '#3440CF' : '#8E1B20') + ';font-weight:700">FREE</span></span></div>';
       after.parentNode.insertBefore(r, after.nextSibling); after = r; }); }
     // UrinaPatches: vertrouwensblok (garanties + Trustpilot-reviews) i.p.v. de vinkjes
     const tb = trustBlock(); const st = slot.querySelector('.sum-trust');
@@ -847,7 +863,7 @@ const BASE_FONT = IS_MOBILE ? '16px' : '14px';
 const appearance = {
   labels: 'floating',
   variables: {
-    colorPrimary: PRODUCT_KEY === 'hemorrhoids' ? '#3440CF' : PRODUCT_KEY === 'cayenne' ? '#8E1B20' : PRODUCT_KEY === 'sageleaf' ? '#2F5A45' : IS_US ? '#C9643A' : '#2c6e65',
+    colorPrimary: HEMO ? '#3440CF' : PRODUCT_KEY === 'cayenne' ? '#8E1B20' : PRODUCT_KEY === 'sageleaf' ? '#2F5A45' : IS_US ? '#C9643A' : '#2c6e65',
     colorText: '#1a1a1a',
     colorTextSecondary: '#707070',
     colorDanger: '#c0392b',
@@ -859,7 +875,7 @@ const appearance = {
   },
   rules: {
     '.Input': { borderColor: '#d9d9d9', padding: '6px 12px' },
-    '.Input:focus': PRODUCT_KEY === 'hemorrhoids' ? { borderColor: '#3440CF', boxShadow: '0 0 0 1px #3440CF' } : PRODUCT_KEY === 'cayenne' ? { borderColor: '#8E1B20', boxShadow: '0 0 0 1px #8E1B20' } : PRODUCT_KEY === 'sageleaf' ? { borderColor: '#2F5A45', boxShadow: '0 0 0 1px #2F5A45' } : IS_US ? { borderColor: '#C9643A', boxShadow: '0 0 0 1px #C9643A' } : { borderColor: '#2c6e65', boxShadow: '0 0 0 1px #2c6e65' },
+    '.Input:focus': HEMO ? { borderColor: '#3440CF', boxShadow: '0 0 0 1px #3440CF' } : PRODUCT_KEY === 'cayenne' ? { borderColor: '#8E1B20', boxShadow: '0 0 0 1px #8E1B20' } : PRODUCT_KEY === 'sageleaf' ? { borderColor: '#2F5A45', boxShadow: '0 0 0 1px #2F5A45' } : IS_US ? { borderColor: '#C9643A', boxShadow: '0 0 0 1px #C9643A' } : { borderColor: '#2c6e65', boxShadow: '0 0 0 1px #2c6e65' },
     '.Label': { color: '#707070' },
   },
 };
@@ -1896,9 +1912,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Refill-product (Sage Leaf): duidelijke abonnementsvermelding boven de knop + eigen voorwaardentekst
     if (CONFIG.REFILL) {
       // Kleuren: Sage Leaf groen, Cayenne wine & gold
-      const RC = PRODUCT_KEY === 'hemorrhoids' ? { a: '#3440CF', d: '#2833B0', f: '#EEF1FF', b: '#D3DAFB', g1: '#15174A', g3: '#4A55E0' } : PRODUCT_KEY === 'cayenne' ? { a: '#8E1B20', d: '#6E1418', f: '#FDEEEE', b: '#F3D3D4', g1: '#3A0507', g3: '#B3262B' } : { a: '#2F5A45', d: '#244C3A', f: '#EEF5F1', b: '#DCE9E1', g1: '#1F4534', g3: '#4C8A6B' };
+      const RC = HEMO ? { a: '#3440CF', d: '#2833B0', f: '#EEF1FF', b: '#D3DAFB', g1: '#15174A', g3: '#4A55E0' } : PRODUCT_KEY === 'cayenne' ? { a: '#8E1B20', d: '#6E1418', f: '#FDEEEE', b: '#F3D3D4', g1: '#3A0507', g3: '#B3262B' } : { a: '#2F5A45', d: '#244C3A', f: '#EEF5F1', b: '#DCE9E1', g1: '#1F4534', g3: '#4C8A6B' };
       // Cayenne: eigen voorwaardentekst (aangeleverd 18 nov 2026)
-      if (PRODUCT_KEY === 'cayenne' || PRODUCT_KEY === 'hemorrhoids') $$('.sub-terms').forEach(el => {
+      if (PRODUCT_KEY === 'cayenne' || HEMO) $$('.sub-terms').forEach(el => {
         el.innerHTML = 'By clicking “' + PAY_LABEL + '”, you agree to our <a href="/checkout/terms#refill" target="_blank" rel="noopener">terms of service</a> '
           + 'including arbitration agreement and class action waiver. You agree to charges at the listed price and frequency until canceled. '
           + 'Change or cancel anytime by logging into your portal or by emailing hello@justjennybeauty.com';
@@ -1937,7 +1953,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         ben.innerHTML = '<span>' + I.g + '90-Day Guarantee</span><i></i><span>' + I.s + 'Fast US Shipping</span><i></i><span>' + I.c + 'Secure Checkout</span>';
         // Hemorrhoids: Trustpilot-score bovenaan + 3 zekerheden met blauwe lijniconen (gekozen 8 dec 2026, variant 3)
-        if (PRODUCT_KEY === 'hemorrhoids') {
+        if (HEMO) {
           const SV = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="#3440CF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
           j.className = 'jh-tp';
           j.innerHTML = '<b>Excellent</b><span class="tp-st">' + '<i>★</i>'.repeat(5) + '</span><span>928 reviews on</span><svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px"><path fill="#00B67A" d="M12 1.5l2.9 7.6 8.1.4-6.3 5.1 2.1 7.9L12 18l-6.8 4.5 2.1-7.9L1 9.5l8.1-.4z"/></svg><b>Trustpilot</b>';
@@ -1967,7 +1983,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (rn && !document.querySelector('.sg-trust-h')) rn.insertAdjacentHTML('beforebegin', '<ul class="sg-trust-h">' + TI.map(t => '<li>' + t[0] + t[1] + '</li>').join('') + '</ul>');
       // Shipping Insurance ($2.95) onder de verzendmethode — standaard aangevinkt voor elke klant
       const shipSec = document.getElementById('ship-options') && document.getElementById('ship-options').parentNode;
-      if (shipSec && !document.getElementById('ins-check') && PRODUCT_KEY !== 'cayenne' && PRODUCT_KEY !== 'hemorrhoids') { // Cayenne: verzekering voorlopig uit
+      if (shipSec && !document.getElementById('ins-check') && PRODUCT_KEY !== 'cayenne' && !HEMO) { // Cayenne: verzekering voorlopig uit
         st.textContent += '.sg-ins-h{margin:22px 0 10px}.sg-ins{display:flex;align-items:center;gap:16px;padding:16px 18px;border:1.5px dashed #c9cfcc;border-radius:10px;cursor:pointer;background:#fff}.sg-ins svg{width:40px;height:40px;flex:none}.sg-ins .t{flex:1;min-width:0}.sg-ins b{display:block;font-size:16px;color:#1a1a1a;margin-bottom:3px}.sg-ins span.d{display:block;font-size:14px;line-height:1.4;color:#555}.sg-ins input{width:22px;height:22px;flex:none;accent-color:' + RC.a + ';cursor:pointer}@media(max-width:640px){.sg-ins{gap:11px;padding:13px 12px}.sg-ins svg{width:32px;height:32px}.sg-ins b{font-size:15px}.sg-ins span.d{font-size:13px}}';
         shipSec.insertAdjacentHTML('beforeend', '<h2 class="h2-sm sg-ins-h">Shipping Insurance</h2><label class="sg-ins" id="ins-card"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4l13 5v9c0 8.5-5.5 15-13 18-7.5-3-13-9.5-13-18V9z" fill="none" stroke="' + RC.a + '" stroke-width="2.4" stroke-linejoin="round"/><path d="M13.5 20l4.7 4.6 8.5-9" fill="none" stroke="' + RC.a + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="t"><b>Shipping Insurance</b><span class="d">Protect your order against theft, loss or damage for just ' + money(INS_PRICE) + '</span></span><input type="checkbox" id="ins-check" name="insurance" value="1" checked></label>');
         const ic = document.getElementById('ins-check');

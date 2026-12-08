@@ -103,6 +103,7 @@ async function createShopifyOrder({ invoice, subscription, customer, paymentInte
   const tags = ["stripe", refill ? "refill" : product.membership ? "subscription-frontend" : "onetime-frontend", invTag(invoice.id)];
   if (!addrOk) tags.push("missing-address");
   if (product.tag) tags.push(product.tag);
+  if (product.extraTags) tags.push(...product.extraTags); // bv. "offer-b" (A/B-test hemorrhoids)
   if (market.tag) tags.push(market.tag);
   if (bundle.gift) tags.push(BUNDLE_GIFT.tag);
   // A/B-test 3DS: aankopen via de aparte 3DS-checkoutlinks herkenbaar in Shopify
