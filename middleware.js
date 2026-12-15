@@ -69,6 +69,13 @@ export function middleware(req) {
   const lubri = onCheckoutHost && /^\/(?:(lubrisense|magnesium|emorroidi|urinapatches|pumpkinseed|ceylon)(?:\/3ds)?|3ds)\/?$/.test(url.pathname);
   // Engels/USD: checkout.getjustjenny.com/en/pumpkinoil (of /pumpkinoil, /checkout/en) → en.html; checkout.js leest product + markt uit het pad
   // Sage Leaf Extract (refill): checkout.getjustjenny.com/en/sageleaf (of /sageleaf)
+  // MicroNeedle Skin Patches (refill): checkout.getjustjenny.com/en/smoothpatches (of /smoothpatches)
+  if (/^\/(?:checkout\/)?en\/smoothpatches\/?$/i.test(url.pathname) || (onCheckoutHost && /^\/smoothpatches\/?$/i.test(url.pathname))) {
+    const to = url.clone();
+    to.pathname = "/checkout/en.html";
+    to.searchParams.set("p", "smoothpatches");
+    return NextResponse.rewrite(to);
+  }
   // Hemorrhoids offer B (A/B-test): checkout.getjustjenny.com/en/hemorrhoids-b
   if (/^\/(?:checkout\/)?en\/hemorrhoids-b\/?$/.test(url.pathname) || (onCheckoutHost && /^\/hemorrhoids-b\/?$/.test(url.pathname))) {
     const to = url.clone();
