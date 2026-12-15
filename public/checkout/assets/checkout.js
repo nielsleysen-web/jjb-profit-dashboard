@@ -2001,11 +2001,6 @@ document.addEventListener('DOMContentLoaded', () => {
       $$('.js-summary-slot').forEach(fixSummary);
       const rn = document.getElementById('refill-note') || btn;
       if (rn && !document.querySelector('.sg-trust-h')) rn.insertAdjacentHTML('beforebegin', '<ul class="sg-trust-h">' + TI.map(t => '<li>' + t[0] + t[1] + '</li>').join('') + '</ul>');
-      // Skin Patches: duidelijke abonnementsvermelding vlak boven de knop (bedrag + frequentie + opzeggen)
-      if (SKP && btn && !document.querySelector('.sp-renew')) {
-        st.textContent += '.sp-renew{margin:0 0 12px;padding:11px 14px;border-radius:10px;background:' + RC.f + ';border:1px solid ' + RC.b + ';font-size:13.5px;line-height:1.45;color:#0E2B25;text-align:center}.sp-renew b{font-weight:700}';
-        btn.insertAdjacentHTML('beforebegin', '<p class="sp-renew"><b>Auto-refill:</b> your order is sent again every <b>' + CONFIG.CYCLE_DAYS + ' days</b> for <b class="js-renewal-amt">' + money(renewalCents()) + '</b>, starting ' + CONFIG.CYCLE_DAYS + ' days from today. Cancel anytime by emailing hello@justjennybeauty.com.</p>');
-      }
       // Shipping Insurance ($2.95) onder de verzendmethode — standaard aangevinkt voor elke klant
       const shipSec = document.getElementById('ship-options') && document.getElementById('ship-options').parentNode;
       if (shipSec && !document.getElementById('ins-check') && PRODUCT_KEY !== 'cayenne' && !HEMO && !SKP) { // Cayenne: verzekering voorlopig uit
