@@ -143,7 +143,7 @@ const PRODUCT_CONFIG = {
     PRODUCT_NAME: 'MicroNeedle Skin Patches',
     SUCCESS_PATH: '/checkout/thanks',
     MEMBERSHIP_NAME: 'Just Jenny Skin Patches Refill Plan',
-    META_CONTENT_IDS: [],
+    META_CONTENT_IDS: ['10779037794570'],
     TRIAL_DAYS: 28, CYCLE_DAYS: 28, MEMBERSHIP_CENTS: 3995, REFILL: true, INS_CENTS: 295,
     PAY_LABEL: 'Complete Order',
   },
