@@ -223,7 +223,8 @@ export default function Thanks() {
               )}
             </div>
 
-            {M && (
+            {/* Glutathione: geen abonnementsblok op de bedankpagina (17 dec 2026, op vraag van Niels) */}
+            {M && (data?.product || q?.p) !== "glutathione" && (
               <div className="gz-card" style={{ background: "#f6faf7", borderColor: "#d9eadf", fontSize: "14px", lineHeight: 1.55 }}>
                 {M.refill ? (<><b>Your refill subscription is active.</b> The same bundle ({bundle.label}) ships every {M.intervalDays} days for {fmt(M.price)} with free shipping. Your first refill is charged {M.intervalDays} days from today. Skip or cancel anytime by emailing <a href="mailto:Hello@justjennybeauty.com" style={{ color: GREEN }}>Hello@justjennybeauty.com</a>. <a href="/checkout/terms#refill" target="_blank" rel="noopener" style={{ color: GREEN }}>Refill terms</a></>) : (<><b>Your {M.name}</b> is active, starting with a {M.trialDays}-day free trial. After that it’s {fmt(M.price)} every {M.intervalDays} days — cancel anytime by emailing <a href="mailto:Hello@justjennybeauty.com" style={{ color: GREEN }}>Hello@justjennybeauty.com</a>. <a href="/checkout/terms#membership" target="_blank" rel="noopener" style={{ color: GREEN }}>Membership terms</a>
               </>)}
