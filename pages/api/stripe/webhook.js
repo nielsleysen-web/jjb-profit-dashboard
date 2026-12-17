@@ -253,7 +253,7 @@ export default async function handler(req, res) {
           orderName: order.name, createdAt: inv.created * 1000, value: (inv.amount_paid || 0) / 100, currency: String(inv.currency || "eur").toUpperCase(), provider: "stripe",
           email: customer?.email || inv.customer_email, phone: customer?.shipping?.phone || customer?.phone,
           firstName: fn, lastName: ln.join(" "), city: addr.city, zip: addr.postal_code, state: addr.state, country: addr.country || "IT",
-          clientIp: md.client_ip, userAgent: md.client_ua, fbc: md.jjb_fbc, fbp: md.jjb_fbp, vid: md.jjb_vid,
+          clientIp: md.client_ip, userAgent: md.client_ua, fbc: md.jjb_fbc, fbp: md.jjb_fbp, vid: md.jjb_vid, host: md.jjb_host,
           contents: [{ id: product.key === "neurotone" ? META_CONTENT_ID : product.shopifyProductId, quantity: qty }],
         });
         // Eenmalig product (geen membership): klaar — geen portaal, geen membership-mails

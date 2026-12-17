@@ -73,7 +73,7 @@ export default async function handler(req, res) {
       plan.push({
         orderName: o.name, createdAt: o.createdAt, value: total - refunded, currency: "EUR", provider: attrs.paypal_subscription ? "paypal" : "stripe",
         email: o.email, phone: o.phone, firstName: addr.firstName, lastName: addr.lastName, city: addr.city, zip: addr.zip, state: addr.provinceCode, country: addr.countryCode || "IT",
-        clientIp: o.clientIp || undefined, fbc: attrs.jjb_fbc, fbp: attrs.jjb_fbp, vid: attrs.jjb_vid,
+        clientIp: o.clientIp || undefined, fbc: attrs.jjb_fbc, fbp: attrs.jjb_fbp, vid: attrs.jjb_vid, host: attrs.jjb_host,
         contents: [{ id: META_CONTENT_ID, quantity: li?.quantity || 1 }],
       });
     }

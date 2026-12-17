@@ -1435,6 +1435,14 @@ function getCookie(n) {
   const m = document.cookie.match('(^|;)\\s*' + n + '=([^;]*)');
   return m ? decodeURIComponent(m[2]) : '';
 }
+// Landingsdomein (?host= van jjb-track.js), bewaard voor de rest van de sessie (ook de bedankpagina).
+// Bepaalt welke Meta-pixel er geladen wordt: justjennybeauty.com → eigen pixel (lib/pixels.js).
+const SRC_HOST = (() => {
+  let h = '';
+  try { const q = new URLSearchParams(location.search); h = q.get('host') || q.get('jjb_host') || ''; } catch (e) {}
+  try { if (h) sessionStorage.setItem('jj_src_host', h); else h = sessionStorage.getItem('jj_src_host') || ''; } catch (e) {}
+  return h;
+})();
 function sendCapi(payload) {
   try {
     fetch(CAPI_URL, {
@@ -1443,6 +1451,7 @@ function sendCapi(payload) {
       body: JSON.stringify({
         fbp: getCookie('_fbp') || undefined,
         fbc: getCookie('_fbc') || undefined,
+        host: SRC_HOST || undefined,
         event_source_url: location.href,
         user_agent: navigator.userAgent,
         ...payload,
@@ -1522,7 +1531,7 @@ window.addEventListener('pageshow', (e) => { if (e.persisted) purchasedGuard(); 
 /* Config (publishable key, PayPal, pixel) ophalen uit Vercel, dan pas Stripe starten */
 async function loadConfig() {
   try {
-    const r = await fetch('/api/checkout-config', { cache: 'no-store' });
+    const r = await fetch('/api/checkout-config?host=' + encodeURIComponent(SRC_HOST), { cache: 'no-store' });
     const c = await r.json();
     CONFIG.STRIPE_PK = c.stripePk || '';
     CONFIG.STRIPE_PAYPAL = !!c.paypal;

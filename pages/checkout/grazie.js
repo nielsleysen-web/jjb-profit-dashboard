@@ -227,7 +227,7 @@ export default function Grazie() {
     const orderNo = String(data.order.name).replace("#", "");
     const key = `jjb_purchase_${orderNo}`;
     try { if (localStorage.getItem(key)) return; } catch {}
-    fetch("/api/checkout-config").then((r) => r.json()).then((cfg) => {
+    fetch("/api/checkout-config?host=" + encodeURIComponent((() => { try { return sessionStorage.getItem("jj_src_host") || ""; } catch { return ""; } })())).then((r) => r.json()).then((cfg) => {
       const pixelId = cfg?.pixelId || cfg?.META_PIXEL_ID;
       if (!pixelId) return;
       if (!window.fbq) {

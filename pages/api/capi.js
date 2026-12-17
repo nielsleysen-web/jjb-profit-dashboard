@@ -1,5 +1,6 @@
 // pages/api/capi.js — overgenomen uit de checkout-kit
 import crypto from "crypto";
+import { pixelFor } from "../../lib/pixels";
 
 // ============================================================================
 //  POST /api/capi — META CONVERSIONS API relay (server-side tracking).
@@ -53,9 +54,11 @@ export default async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST only" });
   if (String(process.env.META_TRACKING || "").toLowerCase() === "off") return res.status(200).json({ ok: false, skipped: "META_TRACKING=off" });
-  if (!TOKEN || !PIXEL_ID) return res.status(200).json({ ok: false, error: "missing META_PIXEL_ID / META_CAPI_ACCESS_TOKEN" });
-
   const b = await readBody(req);
+  // Pixel per landingsdomein (lib/pixels.js): b.host = domein van de salespagina (justjennybeauty.com → eigen pixel)
+  const px = pixelFor(b.host);
+  const PIXEL = px.id, TKN = px.token;
+  if (!TKN || !PIXEL) return res.status(200).json({ ok: false, error: "missing pixel / CAPI token for host " + (b.host || "-") });
   if (!b.event_name || !b.event_id) {
     return res.status(200).json({ ok: false, error: "missing event_name/event_id" });
   }
@@ -107,7 +110,7 @@ export default async function handler(req, res) {
   if (testCode) payload.test_event_code = testCode;
 
   try {
-    const r = await fetch(`${GRAPH}/${PIXEL_ID}/events?access_token=${encodeURIComponent(TOKEN)}`, {
+    const r = await fetch(`${GRAPH}/${PIXEL}/events?access_token=${encodeURIComponent(TKN)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
