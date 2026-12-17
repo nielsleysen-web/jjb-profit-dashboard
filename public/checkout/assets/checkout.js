@@ -414,7 +414,7 @@ function successUrl(subId) {
 
 /* ---------- Gratis cadeau bij de bundel (LubriSense 5x): een e-book op het platform (niet vermeld), €0 ----------
    Zelfde als de oude Shopify-cartlink (product "Regalo gratuito"); de €0-regel komt mee op de Shopify-order. */
-const BUNDLE_GIFT_COPY = { name: 'Regalo a sorpresa', sub: 'Incluso nel tuo ordine', free: 'GRATIS' };
+const BUNDLE_GIFT_COPY = { name: L('Regalo a sorpresa', 'Surprise gift'), sub: L('Incluso nel tuo ordine', 'Included with your order'), free: L('GRATIS', 'FREE') };
 // Cannella di Ceylon: het gratis e-book (landingspagina: "E-book esclusivo gratuito con ogni ordine"), verstuurd per e-mail
 if (PRODUCT_KEY === 'ceylon') Object.assign(BUNDLE_GIFT_COPY, { name: 'E-book: Cannella di Ceylon – Una guida pratica', sub: 'Incluso nel tuo ordine · inviato via e-mail', free: 'GRATIS' });
 const GIFT_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M3 7.5h18V11H3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 7.5V21" stroke="currentColor" stroke-width="1.5"/><path d="M12 7.5C10.8 4.6 7.2 4 7.2 6.1c0 1.2 1.6 1.4 4.8 1.4zM12 7.5c1.2-2.9 4.8-3.5 4.8-1.4 0 1.2-1.6 1.4-4.8 1.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
@@ -1359,7 +1359,7 @@ function validateForm() {
     st.classList.toggle('invalid', bad);
     if (bad && ok) { st.focus(); ok = false; }
   }
-  if (!ok) { showError('Controlla i campi evidenziati.'); return false; }
+  if (!ok) { showError(L('Controlla i campi evidenziati.', 'Please check the highlighted fields.')); return false; }
   if (payPalSelected) return true; // PayPal: geen kaartgegevens nodig
 
   // Billing address: if "same as shipping" is unchecked, blank billing fields
@@ -1821,15 +1821,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       ?gift=1 toont duidelijk het "regalo segreto" (gratis e-book in de ledenomgeving).
    Tekst van de banner/regel: COPY_GIFT hieronder. Fouten blokkeren de checkout nooit. */
 const COPY_GIFT = {
-  name: 'Regalo segreto GRATIS',
-  variant: 'E-book a sorpresa',
+  name: L('Regalo segreto GRATIS', 'FREE secret gift'),
+  variant: L('E-book a sorpresa', 'Surprise e-book'),
   value: 2995,          // centen, doorgestreept naast GRATIS
-  free: 'GRATIS',
+  free: L('GRATIS', 'FREE'),
   timerMin: 10,         // korte countdown naast het cadeau (blijft doorlopen bij verversen)
   // Mail 2 (?bonus=1): blok "inclusi gratis" met 1 flacone in omaggio + het regalo segreto
-  perksTitle: 'Inclusi gratis nel tuo ordine',
+  perksTitle: L('Inclusi gratis nel tuo ordine', 'Included free with your order'),
   bonusName: '1x Neurotone Drops',
-  bonusVariant: 'In omaggio',
+  bonusVariant: L('In omaggio', 'Free'),
 };
 if (PRODUCT_KEY === 'lubrisense') { COPY_GIFT.value = 3495; COPY_GIFT.bonusName = '1x LubriSense'; }
 if (PRODUCT_KEY === 'magnesium') { COPY_GIFT.value = 3495; COPY_GIFT.bonusName = '1x Magnesium Freeze'; }
