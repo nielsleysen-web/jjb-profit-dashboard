@@ -90,6 +90,16 @@ export function middleware(req) {
     to.searchParams.set("p", "hemorrhoids");
     return NextResponse.rewrite(to);
   }
+  // Glutathione Strips (refill, lokale munt): checkout.getjustjenny.com/en/glutathione (of /glutathione)
+  if (/^\/(?:checkout\/)?en\/glutathione\/?$/i.test(url.pathname) || (onCheckoutHost && /^\/glutathione\/?$/i.test(url.pathname))) {
+    const to = url.clone();
+    to.pathname = "/checkout/en.html";
+    to.searchParams.set("p", "glutathione");
+    const cc = String(req.headers.get("x-vercel-ip-country") || "").toUpperCase();
+    const cur = { GB: "gbp", CA: "cad", AU: "aud", NZ: "nzd" }[cc];
+    if (cur && !to.searchParams.get("cur")) to.searchParams.set("cur", cur);
+    return NextResponse.rewrite(to);
+  }
   // Cayenne Pepper Softgels (refill): checkout.getjustjenny.com/en/cayenne (of /cayenne)
   if (/^\/(?:checkout\/)?en\/cayenne\/?$/.test(url.pathname) || (onCheckoutHost && /^\/cayenne\/?$/.test(url.pathname))) {
     const to = url.clone();
