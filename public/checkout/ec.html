@@ -133,6 +133,11 @@ section{margin-top:18px}
 .sg-trust-h,.sg-trust{display:none!important}
 .prod-thumb img{object-fit:contain!important;background:#fff}
 .ec-refill{background:#F3F6F7;border:1px solid #D9DDE1;border-radius:9px;padding:11px 13px;font-size:13px;line-height:1.5;margin-top:14px;color:#2C3A40}
+/* velden zwart: rand, label en ingevulde tekst */
+.fld input,.fld select,.cc-fld{border:1.5px solid #111!important;color:#111!important}
+.fld label,.cc-ph,.cc-fld input::placeholder{color:#111!important}
+.fld .caret{color:#111}
+.fld input.invalid,.fld select.invalid{border-color:var(--error)!important}
 /* stap-wissel */
 body.ec[data-step="1"] .ec-s2{display:none!important}
 body.ec[data-step="2"] .ec-s1{display:none!important}
@@ -415,7 +420,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
   </div>
 </template>
 
-<script src="/checkout/assets/checkout.js?v=89"></script>
+<script src="/checkout/assets/checkout.js?v=90"></script>
 <script>
 /* Stappen + aanbiedingen (bovenop checkout.js) */
 (function () {

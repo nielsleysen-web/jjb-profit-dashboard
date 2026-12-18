@@ -936,7 +936,7 @@ const cardStyle = {
     fontSize: BASE_FONT,
     color: '#1a1a1a',
     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-    '::placeholder': { color: '#707070' },
+    '::placeholder': { color: EAR ? '#111111' : '#707070' },
   },
   invalid: { color: '#c0392b' },
 };
