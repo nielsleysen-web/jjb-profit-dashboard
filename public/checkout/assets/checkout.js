@@ -347,7 +347,6 @@ const PACKS_EARCARE = {
   1: { label: '1x Ear Care Drops', amount: 2995, compare: 6000, save: 3005, savePct: 50, img: ECA + 'ec-pack.webp', gifts: [] },
   2: { label: '2x Ear Care Drops', amount: 3995, compare: 12000, save: 8005, savePct: 67, img: ECA + 'ec-pack.webp', gifts: [] },
   3: { label: '3x Ear Care Drops', amount: 4995, compare: 18000, save: 13005, savePct: 72, img: ECA + 'ec-pack.webp', gifts: [] },
-  5: { label: '5x Ear Care Drops', amount: 5995, compare: 30000, save: 24005, savePct: 80, img: ECA + 'ec-pack.webp', gifts: [] },
 };
 const SPA = 'https://shop.getjustjenny.com/smoothpatches/assets/';
 const SP_EBOOK = { name: 'Principles of Skin Health E-Guide', sub: 'Free gift with your order', value: 990, img: SPA + 'gift-book.webp' };
