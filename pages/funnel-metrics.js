@@ -131,6 +131,81 @@ function MetricChart({ label, total, series, getV, format = fmtInt, big = false 
   );
 }
 
+/* Overzichtskaart per funnel: bezoekers per pagina + CTR % vanaf pagina 1,
+   daarna add to cart → checkout bereikt → aankopen (alles t.o.v. pagina 1). */
+function FunnelCard({ f, checkoutReached, onOpen }) {
+  const base = f.steps[0]?.pvu || 0;
+  const rows = [
+    ...f.steps.map((s, i) => ({ key: s.path, label: s.path || "/", n: s.pvu, sub: `${fmtInt(s.pv)} views`, page: true, first: i === 0, ab: (s.variants || []).length > 0 })),
+    { key: "_cc", label: "Add to cart", sub: "clicked the checkout button", n: f.checkoutClicks },
+    ...(checkoutReached != null ? [{ key: "_co", label: "Checkout reached", sub: "checkout page loaded", n: checkoutReached }] : []),
+    { key: "_or", label: "Purchases", sub: f.revenue > 0 ? fmtEur(f.revenue) : "Shopify orders", n: f.orders },
+  ];
+  const cell = { padding: "9px 12px", borderBottom: "1px solid #f4f5f7", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
+  return (
+    <div style={{ ...ui.card, overflow: "hidden", marginBottom: "14px" }}>
+      <style>{"@media (max-width: 640px) { .jjfc-bar, .jjfc-step { display: none; } .jjfc-t th { white-space: normal !important; } .jjfc-t td, .jjfc-t th { padding: 8px 8px !important; } .jjfc-t td:first-child { max-width: 170px !important; } }"}</style>
+      <div style={{ display: "flex", alignItems: "center", gap: "12px", padding: "14px 18px", borderBottom: "1px solid #eceef2", flexWrap: "wrap" }}>
+        {f.product?.image ? (
+          <img src={f.product.image} alt="" style={{ width: "40px", height: "40px", borderRadius: "10px", objectFit: "cover", border: "1px solid #eceef2", flexShrink: 0 }} />
+        ) : (
+          <div style={{ width: "40px", height: "40px", borderRadius: "10px", background: "#f1f5f9", flexShrink: 0 }} />
+        )}
+        <div style={{ minWidth: 0, flex: "1 1 220px" }}>
+          <div style={{ fontWeight: 800, fontSize: "14.5px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.product?.title || f.key}</div>
+          <a href={`https://${f.key}`} target="_blank" rel="noreferrer" style={{ fontSize: "11.5px", color: "#64748b", textDecoration: "none" }}>{f.key} ↗</a>
+        </div>
+        <div style={{ display: "flex", gap: "22px", flexWrap: "wrap" }}>
+          {[["Visitors", fmtInt(base)], ["Orders", fmtInt(f.orders)], ["Revenue", fmtEur(f.revenue)], ["CVR", pct(f.orders, base)]].map(([l, v]) => (
+            <div key={l} style={{ textAlign: "right" }}>
+              <div style={{ ...ui.label, fontSize: "10px" }}>{l}</div>
+              <div style={{ fontWeight: 800, fontSize: "15px", fontVariantNumeric: "tabular-nums" }}>{v}</div>
+            </div>
+          ))}
+        </div>
+        <button onClick={onOpen} style={{ border: "1px solid #e2e6ec", background: "#fff", borderRadius: "9px", padding: "7px 12px", fontSize: "12px", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", color: "#334155" }}>Details ›</button>
+      </div>
+      <div style={{ overflowX: "auto" }}>
+        <table className="jjfc-t" style={{ width: "100%", borderCollapse: "collapse", fontSize: "12.5px" }}>
+          <thead>
+            <tr style={{ background: "#f8fafc" }}>
+              {["Page / step", "", "Visitors", "CTR from page 1", "vs. step above"].map((h, i) => (
+                <th key={i} className={i === 1 ? "jjfc-bar" : i === 4 ? "jjfc-step" : undefined} style={{ ...cell, textAlign: i < 2 ? "left" : "right", ...ui.label, fontSize: "10px" }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => {
+              const share = base > 0 ? Math.min(100, (r.n / base) * 100) : 0;
+              const prevN = i > 0 ? rows[i - 1].n : null;
+              const step = prevN > 0 ? (r.n / prevN) * 100 : null;
+              const funnelStep = !r.page;
+              return (
+                <tr key={r.key} style={funnelStep && i > 0 && rows[i - 1].page ? { borderTop: "2px solid #eceef2" } : undefined}>
+                  <td style={{ ...cell, maxWidth: "300px", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    <span style={{ fontFamily: r.page ? "ui-monospace, monospace" : "inherit", fontWeight: r.page ? 500 : 700, fontSize: r.page ? "12px" : "12.5px" }}>{r.label}</span>
+                    {r.first && <span style={{ marginLeft: "8px", fontSize: "10px", fontWeight: 700, color: "#3b4fd8", background: "#eef1ff", padding: "2px 7px", borderRadius: "999px" }}>page 1</span>}
+                    {r.ab && <span style={{ marginLeft: "6px", fontSize: "10px", fontWeight: 700, color: "#7c3aed", background: "#f3e8ff", padding: "2px 7px", borderRadius: "999px" }}>A/B</span>}
+                    <div style={{ fontSize: "11px", color: "#94a3b8", marginTop: "1px" }}>{r.sub}</div>
+                  </td>
+                  <td className="jjfc-bar" style={{ ...cell, width: "34%", minWidth: "120px" }}>
+                    <div style={{ height: "8px", borderRadius: "4px", background: "#f1f3f7", overflow: "hidden" }}>
+                      <div style={{ width: `${share}%`, height: "100%", borderRadius: "4px", background: ACCENT, opacity: funnelStep ? 0.55 : 1 }} />
+                    </div>
+                  </td>
+                  <td style={{ ...cell, textAlign: "right", fontWeight: 700 }}>{fmtInt(r.n)}</td>
+                  <td style={{ ...cell, textAlign: "right", fontWeight: r.first ? 400 : 700, color: r.first ? "#94a3b8" : "#0f172a" }}>{r.first ? "100%" : base > 0 ? `${((r.n / base) * 100).toFixed(1)}%` : "—"}</td>
+                  <td className="jjfc-step" style={{ ...cell, textAlign: "right", color: "#64748b" }}>{step == null || i === 0 ? "—" : `${step.toFixed(1)}%`}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function StepTable({ funnel }) {
   const steps = funnel.steps;
   const first = steps[0];
@@ -207,6 +282,7 @@ export default function FunnelMetrics() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null); // key van de open funnel (host/segment)
+  const [cvRows, setCvRows] = useState(null); // checkout bereikt, per funnelbron (host/pad)
 
   useEffect(() => {
     if (preset !== "custom") setRange(presetRange(preset));
@@ -216,6 +292,10 @@ export default function FunnelMetrics() {
     if (!range.from || !range.to) return;
     let on = true;
     setLoading(true);
+    fetch(`/api/checkout-visits?from=${range.from}&to=${range.to}`)
+      .then((r) => r.json())
+      .then((d) => { if (on) setCvRows(d && d.success ? d.rows || [] : null); })
+      .catch(() => { if (on) setCvRows(null); });
     fetch(`/api/funnel-metrics?from=${range.from}&to=${range.to}`)
       .then((r) => r.json())
       .then((d) => { if (on) { setData(d); setLoading(false); } })
@@ -223,7 +303,16 @@ export default function FunnelMetrics() {
     return () => { on = false; };
   }, [range.from, range.to]);
 
-  const funnels = data?.funnels || [];
+  // Testverkeer (vercel previews, localhost) niet in het overzicht
+  const funnels = (data?.funnels || []).filter((f) => !/(\.vercel\.app|localhost)/i.test(f.host || ""));
+  // Checkout bereikt per funnel: bron "host/pad" → zelfde sleutel als de funnel (host + 1e segment)
+  const checkoutByKey = {};
+  for (const r of cvRows || []) {
+    const [h, seg] = String(r.source || "").split("/");
+    if (!h || h === "direct") continue;
+    const k = seg ? `${h}/${seg.toLowerCase()}` : h;
+    checkoutByKey[k] = (checkoutByKey[k] || 0) + (r.visitors || 0);
+  }
   const current = selected ? funnels.find((f) => f.key === selected) : null;
   const dateInput = { padding: "7px 10px", border: "1px solid #e2e6ec", borderRadius: "9px", fontSize: "12.5px", fontFamily: "inherit", color: "#334155", background: "#fff" };
 
@@ -231,9 +320,9 @@ export default function FunnelMetrics() {
     <div style={ui.page}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", marginBottom: "18px" }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 800 }}>📈 Funnel Metrics</h1>
+          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 800 }}>📈 Funnels</h1>
           <p style={{ margin: "4px 0 0 0", fontSize: "13px", color: "#64748b" }}>
-            Where visitors drop off, per funnel — from first pageview to Shopify order.
+            Visitors per page and CTR % from page 1, per funnel — through to add to cart, checkout and purchase.
           </p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -310,54 +399,17 @@ export default function FunnelMetrics() {
           No funnel traffic recorded in this period.
         </div>
       ) : (
-        /* ===== Overzicht: alle funnels met traffic in de periode ===== */
-        <div style={{ ...ui.card, overflow: "hidden" }}>
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", fontVariantNumeric: "tabular-nums" }}>
-              <thead>
-                <tr style={{ background: "#f8fafc" }}>
-                  {["Funnel", "Uniques", "Page views", "Checkout clicks", "Orders", "Revenue", "CVR", ""].map((h, i) => (
-                    <th key={i} style={{ textAlign: i === 0 ? "left" : "right", padding: "12px 16px", borderBottom: "1px solid #eceef2", ...ui.label }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {funnels.map((f) => (
-                  <tr key={f.key} onClick={() => setSelected(f.key)} style={{ cursor: "pointer" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "#f8fafc")}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = "")}
-                  >
-                    <td style={{ padding: "10px 16px", borderBottom: "1px solid #f4f5f7" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
-                        {f.product?.image ? (
-                          <img src={f.product.image} alt="" style={{ width: "38px", height: "38px", borderRadius: "9px", objectFit: "cover", border: "1px solid #eceef2", flexShrink: 0 }} />
-                        ) : (
-                          <div style={{ width: "38px", height: "38px", borderRadius: "9px", background: "#f1f5f9", flexShrink: 0 }} />
-                        )}
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.product?.title || f.key}</div>
-                          {f.product?.title && <div style={{ fontSize: "11px", color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.key}</div>}
-                        </div>
-                      </div>
-                    </td>
-                    <td style={{ padding: "13px 16px", borderBottom: "1px solid #f4f5f7", textAlign: "right", fontWeight: 700 }}>{f.totalUniques.toLocaleString()}</td>
-                    <td style={{ padding: "13px 16px", borderBottom: "1px solid #f4f5f7", textAlign: "right", color: "#64748b" }}>{f.steps.reduce((s, x) => s + x.pv, 0).toLocaleString()}</td>
-                    <td style={{ padding: "13px 16px", borderBottom: "1px solid #f4f5f7", textAlign: "right" }}>{f.checkoutClicks.toLocaleString()}</td>
-                    <td style={{ padding: "13px 16px", borderBottom: "1px solid #f4f5f7", textAlign: "right" }}>{f.orders.toLocaleString()}</td>
-                    <td style={{ padding: "13px 16px", borderBottom: "1px solid #f4f5f7", textAlign: "right", color: "#166534", fontWeight: 700 }}>{fmtEur(f.revenue)}</td>
-                    <td style={{ padding: "13px 16px", borderBottom: "1px solid #f4f5f7", textAlign: "right" }}>{pct(f.orders, f.totalUniques)}</td>
-                    <td style={{ padding: "13px 16px", borderBottom: "1px solid #f4f5f7", textAlign: "right", color: "#94a3b8" }}>›</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {(data.noHostOrders > 0) && (
-            <p style={{ fontSize: "12px", color: "#8a92a3", margin: "10px 16px" }}>
-              +{data.noHostOrders} order{data.noHostOrders === 1 ? "" : "s"} ({fmtEur(data.noHostRevenue)}) without funnel attribution in this period.
-            </p>
-          )}
-        </div>
+        /* ===== Overzicht: per funnel een kaart met bezoekers per pagina en CTR vanaf pagina 1 ===== */
+        <>
+          {funnels.map((f) => (
+            <FunnelCard key={f.key} f={f} checkoutReached={cvRows ? checkoutByKey[f.key] || 0 : null} onOpen={() => setSelected(f.key)} />
+          ))}
+          <p style={{ fontSize: "11.5px", color: "#94a3b8", margin: "4px 2px 0" }}>
+            Page 1 = the page with the most unique visitors in the funnel. CTR from page 1 = unique visitors of that step ÷ unique visitors of page 1.
+            {cvRows ? " Checkout reached counts per US (Miami) day." : ""}
+            {data.noHostOrders > 0 ? ` +${data.noHostOrders} order${data.noHostOrders === 1 ? "" : "s"} (${fmtEur(data.noHostRevenue)}) without funnel attribution.` : ""}
+          </p>
+        </>
       )}
     </div>
   );

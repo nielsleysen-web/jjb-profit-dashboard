@@ -45,6 +45,7 @@ const CATEGORIES = [
     items: [
       { href: "/product-launching", label: "Product Pipeline", icon: "🚀" },
       { href: "/ab-test", label: "A/B Tests", icon: "🧪" },
+      { href: "/funnel-metrics", label: "Funnels", icon: "📈" },
     ],
   },
   {
@@ -85,7 +86,6 @@ const CATEGORIES = [
 // Pagina's die niet (meer) in het menu staan maar wel beveiligd blijven
 const EXTRA_PROTECTED = [
   { href: "/daily-overview", perm: "finance" },
-  { href: "/funnel-metrics", perm: "launching" },
   { href: "/creatives-data", perm: "creatives" },
 ];
 
