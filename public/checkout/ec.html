@@ -357,8 +357,6 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
 
         <div class="ec-sum-h">ORDER SUMMARY</div>
         <div class="js-summary-slot"></div>
-
-        <div class="ec-refill" id="refill-note"><b>Refill plan:</b> your order renews automatically every <span class="js-cycle-days">28</span> days at <span class="js-renewal-amt"></span> and ships free. Cancel anytime by emailing hello@justjennybeauty.com.</div>
         <p class="sub-terms legal"></p>
         <div id="pay-error" class="pay-error" role="alert" hidden></div>
         <button type="submit" id="pay-btn" class="pay-btn"><span id="pay-btn-text">Complete order</span><span id="pay-spinner" class="spinner" hidden></span><span class="pb-sub">RISK FREE · 90 DAYS MONEY-BACK GUARANTEE</span></button>
@@ -422,11 +420,12 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
     <div class="t-row" hidden><span>Subtotal</span><span class="js-subtotal"></span></div>
     <div class="t-row js-discount-line" hidden><span class="js-discount-label">Discount</span><span class="js-discount-amt"></span></div>
     <div class="t-row"><span>Shipping</span><span class="ec-free">FREE</span><span class="js-shipping" hidden></span></div>
+    <div class="t-row"><span>Refill</span><span>Every <span class="js-cycle-days">28</span> days · <span class="js-renewal-amt"></span></span></div>
     <div class="t-row t-total"><span>Grand Total</span><span><span class="usd">USD</span><strong class="js-total"></strong></span></div>
   </div>
 </template>
 
-<script src="/checkout/assets/checkout.js?v=91"></script>
+<script src="/checkout/assets/checkout.js?v=92"></script>
 <script>
 /* Stappen + aanbiedingen (bovenop checkout.js) */
 (function () {
