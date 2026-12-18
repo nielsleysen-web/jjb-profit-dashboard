@@ -52,7 +52,7 @@ section{margin-top:18px}
 .of-radio{width:18px;height:18px;border-radius:50%;border:1.5px solid #B9BFC4;flex:none;position:relative;background:#fff}
 .offer.selected .of-radio{border-color:var(--slate)}
 .offer.selected .of-radio:after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--slate)}
-.of-img{width:52px;height:52px;border-radius:8px;object-fit:cover;flex:none;border:1px solid #E3E6E9}
+.of-img{width:56px;height:56px;border-radius:8px;object-fit:contain;background:#fff;flex:none;border:1px solid #E3E6E9}
 .of-t{flex:1;min-width:0}
 .of-t b{display:block;font-size:14.5px;font-weight:700;color:#111}
 .of-t span{display:block;font-size:12px;color:#5E676D;margin-top:2px}
@@ -130,6 +130,9 @@ section{margin-top:18px}
 .row-3{flex-wrap:wrap}.row-3>.fld{flex:1 1 calc(50% - 5px)}
 @media (min-width:641px){.row-3>.fld{flex:1 1 0}}
 @media (max-width:640px){.row-3>#state-select-wrap,.row-3>#state-text-wrap{flex-basis:100%;margin-top:0}}
+.sg-trust-h,.sg-trust{display:none!important}
+.prod-thumb img{object-fit:contain!important;background:#fff}
+.ec-refill{background:#F3F6F7;border:1px solid #D9DDE1;border-radius:9px;padding:11px 13px;font-size:13px;line-height:1.5;margin-top:14px;color:#2C3A40}
 /* stap-wissel */
 body.ec[data-step="1"] .ec-s2{display:none!important}
 body.ec[data-step="2"] .ec-s1{display:none!important}
@@ -184,9 +187,9 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
         <section class="offers" id="offers" style="margin-top:6px">
           <h2>Choose your offer</h2>
           <div class="offer-list" role="radiogroup">
-            <label class="offer selected" data-k="3"><input type="radio" name="offer" value="3" checked><span class="of-badge">BEST SELLER</span><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-pack.webp" alt=""><span class="of-t"><b>3x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
-            <label class="offer" data-k="2"><input type="radio" name="offer" value="2"><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-pack.webp" alt=""><span class="of-t"><b>2x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
-            <label class="offer" data-k="1"><input type="radio" name="offer" value="1"><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-pack.webp" alt=""><span class="of-t"><b>1x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
+            <label class="offer" data-k="1"><input type="radio" name="offer" value="1"><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-1.webp" alt=""><span class="of-t"><b>1x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
+            <label class="offer" data-k="2"><input type="radio" name="offer" value="2"><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-2.webp" alt=""><span class="of-t"><b>2x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
+            <label class="offer selected" data-k="3"><input type="radio" name="offer" value="3" checked><span class="of-badge">BEST SELLER</span><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-3.webp" alt=""><span class="of-t"><b>3x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
           </div>
         </section>
 
@@ -344,6 +347,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
         <div class="ec-sum-h">ORDER SUMMARY</div>
         <div class="js-summary-slot"></div>
 
+        <div class="ec-refill" id="refill-note"><b>Refill plan:</b> your order renews automatically every <span class="js-cycle-days">28</span> days at <span class="js-renewal-amt"></span> and ships free. Cancel anytime by emailing hello@justjennybeauty.com.</div>
         <p class="sub-terms legal"></p>
         <div id="pay-error" class="pay-error" role="alert" hidden></div>
         <button type="submit" id="pay-btn" class="pay-btn"><span id="pay-btn-text">Complete order</span><span id="pay-spinner" class="spinner" hidden></span><span class="pb-sub">RISK FREE · 90 DAYS MONEY-BACK GUARANTEE</span></button>
@@ -411,7 +415,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
   </div>
 </template>
 
-<script src="/checkout/assets/checkout.js?v=88"></script>
+<script src="/checkout/assets/checkout.js?v=89"></script>
 <script>
 /* Stappen + aanbiedingen (bovenop checkout.js) */
 (function () {

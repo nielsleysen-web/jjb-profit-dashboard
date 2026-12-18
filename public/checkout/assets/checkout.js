@@ -147,7 +147,8 @@ const PRODUCT_CONFIG = {
     PRODUCT_NAME: 'Ear Care Drops',
     SUCCESS_PATH: '/checkout/thanks',
     META_CONTENT_IDS: ['10782690935050'],
-    NO_MEMBERSHIP: true, // eenmalige aankoop
+    MEMBERSHIP_NAME: 'Just Jenny Ear Care Refill Plan',
+    TRIAL_DAYS: 28, CYCLE_DAYS: 28, MEMBERSHIP_CENTS: 4995, REFILL: true, INS_CENTS: 295,
     PAY_LABEL: 'Complete Order',
   },
   glutathione: {
@@ -344,9 +345,9 @@ const PACKS_GLUTATHIONE = {
 };
 const ECA = 'https://shop.getjustjenny.com/hearback-pdp/assets/';
 const PACKS_EARCARE = {
-  1: { label: '1x Ear Care Drops', amount: 2995, compare: 6000, save: 3005, savePct: 50, img: ECA + 'ec-pack.webp', gifts: [] },
-  2: { label: '2x Ear Care Drops', amount: 3995, compare: 12000, save: 8005, savePct: 67, img: ECA + 'ec-pack.webp', gifts: [] },
-  3: { label: '3x Ear Care Drops', amount: 4995, compare: 18000, save: 13005, savePct: 72, img: ECA + 'ec-pack.webp', gifts: [] },
+  1: { label: '1x Ear Care Drops', amount: 2995, compare: 6000, save: 3005, savePct: 50, img: ECA + 'ec-1.webp', gifts: [] },
+  2: { label: '2x Ear Care Drops', amount: 3995, compare: 12000, save: 8005, savePct: 67, img: ECA + 'ec-2.webp', gifts: [] },
+  3: { label: '3x Ear Care Drops', amount: 4995, compare: 18000, save: 13005, savePct: 72, img: ECA + 'ec-3.webp', gifts: [] },
 };
 const SPA = 'https://shop.getjustjenny.com/smoothpatches/assets/';
 const SP_EBOOK = { name: 'Principles of Skin Health E-Guide', sub: 'Free gift with your order', value: 990, img: SPA + 'gift-book.webp' };
@@ -1978,7 +1979,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Refill-product (Sage Leaf): duidelijke abonnementsvermelding boven de knop + eigen voorwaardentekst
     if (CONFIG.REFILL) {
       // Kleuren: Sage Leaf groen, Cayenne wine & gold
-      const RC = HEMO ? { a: '#3440CF', d: '#2833B0', f: '#EEF1FF', b: '#D3DAFB', g1: '#15174A', g3: '#4A55E0' } : SKP ? { a: '#1F6F5F', d: '#185A4D', f: '#E3F1EC', b: '#CFE5DE', g1: '#0E2B25', g3: '#2F8573' } : GLU ? { a: '#6B1A26', d: '#4C0F1A', f: '#FBEFEC', b: '#EBD3D0', g1: '#2E070E', g3: '#8E2A38' } : PRODUCT_KEY === 'cayenne' ? { a: '#8E1B20', d: '#6E1418', f: '#FDEEEE', b: '#F3D3D4', g1: '#3A0507', g3: '#B3262B' } : { a: '#2F5A45', d: '#244C3A', f: '#EEF5F1', b: '#DCE9E1', g1: '#1F4534', g3: '#4C8A6B' };
+      const RC = EAR ? { a: '#2C3A40', d: '#1F2A2F', f: '#F3F6F7', b: '#D9DDE1', g1: '#1F2A2F', g3: '#3D4D54' } : HEMO ? { a: '#3440CF', d: '#2833B0', f: '#EEF1FF', b: '#D3DAFB', g1: '#15174A', g3: '#4A55E0' } : SKP ? { a: '#1F6F5F', d: '#185A4D', f: '#E3F1EC', b: '#CFE5DE', g1: '#0E2B25', g3: '#2F8573' } : GLU ? { a: '#6B1A26', d: '#4C0F1A', f: '#FBEFEC', b: '#EBD3D0', g1: '#2E070E', g3: '#8E2A38' } : PRODUCT_KEY === 'cayenne' ? { a: '#8E1B20', d: '#6E1418', f: '#FDEEEE', b: '#F3D3D4', g1: '#3A0507', g3: '#B3262B' } : { a: '#2F5A45', d: '#244C3A', f: '#EEF5F1', b: '#DCE9E1', g1: '#1F4534', g3: '#4C8A6B' };
       // Cayenne: eigen voorwaardentekst (aangeleverd 18 nov 2026)
       if (PRODUCT_KEY === 'cayenne' || HEMO || SKP || GLU) $$('.sub-terms').forEach(el => {
         el.innerHTML = 'By clicking “' + PAY_LABEL + '”, you agree to our <a href="/checkout/terms#refill" target="_blank" rel="noopener">terms of service</a> '
@@ -2050,7 +2051,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (rn && !document.querySelector('.sg-trust-h')) rn.insertAdjacentHTML('beforebegin', '<ul class="sg-trust-h">' + TI.map(t => '<li>' + t[0] + t[1] + '</li>').join('') + '</ul>');
       // Shipping Insurance ($2.95) onder de verzendmethode — standaard aangevinkt voor elke klant
       const shipSec = document.getElementById('ship-options') && document.getElementById('ship-options').parentNode;
-      if (shipSec && !document.getElementById('ins-check') && PRODUCT_KEY !== 'cayenne' && !HEMO && !SKP && !GLU) { // Cayenne: verzekering voorlopig uit
+      if (shipSec && !document.getElementById('ins-check') && PRODUCT_KEY !== 'cayenne' && !HEMO && !SKP && !GLU && !EAR) { // Cayenne: verzekering voorlopig uit
         st.textContent += '.sg-ins-h{margin:22px 0 10px}.sg-ins{display:flex;align-items:center;gap:16px;padding:16px 18px;border:1.5px dashed #c9cfcc;border-radius:10px;cursor:pointer;background:#fff}.sg-ins svg{width:40px;height:40px;flex:none}.sg-ins .t{flex:1;min-width:0}.sg-ins b{display:block;font-size:16px;color:#1a1a1a;margin-bottom:3px}.sg-ins span.d{display:block;font-size:14px;line-height:1.4;color:#555}.sg-ins input{width:22px;height:22px;flex:none;accent-color:' + RC.a + ';cursor:pointer}@media(max-width:640px){.sg-ins{gap:11px;padding:13px 12px}.sg-ins svg{width:32px;height:32px}.sg-ins b{font-size:15px}.sg-ins span.d{font-size:13px}}';
         shipSec.insertAdjacentHTML('beforeend', '<h2 class="h2-sm sg-ins-h">Shipping Insurance</h2><label class="sg-ins" id="ins-card"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4l13 5v9c0 8.5-5.5 15-13 18-7.5-3-13-9.5-13-18V9z" fill="none" stroke="' + RC.a + '" stroke-width="2.4" stroke-linejoin="round"/><path d="M13.5 20l4.7 4.6 8.5-9" fill="none" stroke="' + RC.a + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="t"><b>Shipping Insurance</b><span class="d">Protect your order against theft, loss or damage for just ' + money(INS_PRICE) + '</span></span><input type="checkbox" id="ins-check" name="insurance" value="1" checked></label>');
         const ic = document.getElementById('ins-check');
