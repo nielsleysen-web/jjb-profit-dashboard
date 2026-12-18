@@ -766,6 +766,13 @@ function buildDashboard(orders, meta, { dateFrom, dateTo, prevFrom, prevTo, alia
       compare: buildHourly(prevOrdersAll), // hele dag van gisteren blijft zichtbaar als referentie
     };
   } else {
+    // Vorige periode per dag (zelfde volgorde) → gestippelde vergelijkingslijn
+    const comparePoints = [];
+    for (let d = prevFrom; d <= prevTo; d = shiftDays(d, 1)) {
+      const day = prev.daily[d] || { orders: 0, revenue: 0, cogs: 0, fees: 0, shipping: 0 };
+      const spend = meta.dailySpend[d] || 0;
+      comparePoints.push({ label: d, revenue: round2(day.revenue), orders: day.orders, profit: round2(day.revenue - day.cogs - day.fees - spend), adSpend: round2(spend) });
+    }
     revenueChart = {
       granularity: "day",
       points: profitPerDay.map((d) => ({
@@ -773,7 +780,9 @@ function buildDashboard(orders, meta, { dateFrom, dateTo, prevFrom, prevTo, alia
         revenue: d.revenue,
         orders: d.orders,
         profit: d.profit,
+        adSpend: d.adSpend,
       })),
+      compare: comparePoints,
     };
   }
 
@@ -828,6 +837,18 @@ function buildDashboard(orders, meta, { dateFrom, dateTo, prevFrom, prevTo, alia
     products,
     unmatchedCampaigns,
     metaAccounts: meta.accountsData,
+    // Waarden van de vorige periode (zelfde tijdstip bij Today) — voor "Previous" op de kaarten
+    previous: {
+      revenue: round2(prev.revenue),
+      totalOrders: prev.totalOrders,
+      avgOrderValue: round2(prevAOV),
+      netProfit: round2(prevNetProfit),
+      adSpend: round2(prevAdSpend),
+      cac: round2(prevCac),
+      roas: prevAdSpend > 0 ? round2(prev.revenue / prevAdSpend) : 0,
+      profitPercent: round1(prevProfitPercent),
+      cogsAndFees: round2(prev.cogs + prev.fees),
+    },
   };
 }
 
