@@ -138,6 +138,12 @@ section{margin-top:18px}
 .fld label,.cc-ph,.cc-fld input::placeholder{color:#111!important}
 .fld .caret{color:#111}
 .fld input.invalid,.fld select.invalid{border-color:var(--error)!important}
+/* stappenbalk en actiebalk iets groter */
+.ec-steps .st{height:60px;font-size:15.5px}.ec-steps .st i{width:25px;height:25px;font-size:12px}
+.ec-steps .s1.on:after,.ec-steps .s2.on:before{border-top-width:30px;border-bottom-width:30px;border-left-width:20px}.ec-steps .s1.on:after{right:-20px}
+.ec-sale{padding:12px 12px;font-size:15px;gap:10px}.ec-sale .t1{font-size:12.5px;padding:4px 10px}.ec-sale .t2{font-size:15px;padding:3px 10px}.ec-sale small{font-size:13px}
+.offer-list{gap:13px}
+@media (max-width:640px){.ec-steps .st{height:54px;font-size:13px}.ec-steps .s1.on:after,.ec-steps .s2.on:before{border-top-width:27px;border-bottom-width:27px}.ec-sale{font-size:13.5px;padding:10px}.ec-sale .t1{font-size:11.5px}.ec-sale .t2{font-size:13.5px}}
 /* stap-wissel */
 body.ec[data-step="1"] .ec-s2{display:none!important}
 body.ec[data-step="2"] .ec-s1{display:none!important}
@@ -193,8 +199,8 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
           <h2>Choose your offer</h2>
           <div class="offer-list" role="radiogroup">
             <label class="offer" data-k="1"><input type="radio" name="offer" value="1"><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-1.webp" alt=""><span class="of-t"><b>1x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
-            <label class="offer" data-k="2"><input type="radio" name="offer" value="2"><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-2.webp" alt=""><span class="of-t"><b>2x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
-            <label class="offer selected" data-k="3"><input type="radio" name="offer" value="3" checked><span class="of-badge">BEST SELLER</span><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-3.webp" alt=""><span class="of-t"><b>3x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
+            <label class="offer selected" data-k="2"><input type="radio" name="offer" value="2" checked><span class="of-badge">MOST POPULAR</span><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-2.webp" alt=""><span class="of-t"><b>2x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
+            <label class="offer" data-k="3"><input type="radio" name="offer" value="3"><span class="of-badge">BEST OFFER</span><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-3.webp" alt=""><span class="of-t"><b>3x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
           </div>
         </section>
 
@@ -420,7 +426,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
   </div>
 </template>
 
-<script src="/checkout/assets/checkout.js?v=90"></script>
+<script src="/checkout/assets/checkout.js?v=91"></script>
 <script>
 /* Stappen + aanbiedingen (bovenop checkout.js) */
 (function () {

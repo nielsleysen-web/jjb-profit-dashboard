@@ -379,7 +379,7 @@ const TRACK_KEYS = ['ad_id','adset_id','campaign_id','fbclid','fbc','fbp','vid',
 const PLANS = CONFIG.PAYPAL_PLANS;
 const params = new URLSearchParams(location.search);
 const _pk = params.get('b') || params.get('pack') || params.get('bundle');
-let pack = PACKS[_pk] ? _pk : '3'; // variant C (c.html) wisselt de bundel op de pagina, zie setPack()
+let pack = PACKS[_pk] ? _pk : (EAR ? '2' : '3'); // variant C (c.html) wisselt de bundel op de pagina, zie setPack()
 let P = PACKS[pack];
 
 // InitiateCheckout fires ONCE, from the DOMContentLoaded handler below, with a
