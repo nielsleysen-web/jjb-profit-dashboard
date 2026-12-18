@@ -1,20 +1,41 @@
 // pages/dashboard.js
-// JJB Profit Dashboard — modern design: line chart bovenaan, productfoto's, EUR
+// JJB Profit Dashboard — overzicht in de stijl van Funnelish:
+// filterbalk (Range + Compare) · grote grafiek met tabs · KPI-kaarten met sparklines (huidige vs vorige periode)
+// · snelkoppelingen · top producten · rechts: Needs attention, Live (vandaag) en Recent activity.
+// Data: /api/dashboard (Shopify + Meta), /api/latest-orders, /api/funnel-metrics (bezoekers, checkout-kliks).
 
 import { useState, useEffect, useRef } from "react";
 
 const RANGES = [
   { label: "Today", value: "today" },
   { label: "Yesterday", value: "yesterday" },
-  { label: "7d", value: "7d" },
-  { label: "14d", value: "14d" },
-  { label: "30d", value: "30d" },
+  { label: "Last 7 days", value: "7d" },
+  { label: "Last 14 days", value: "14d" },
+  { label: "Last 30 days", value: "30d" },
+  { label: "Custom", value: "custom" },
 ];
+
+const C = {
+  bg: "#f6f7f9",
+  card: "#ffffff",
+  line: "#e8eaef",
+  line2: "#f1f2f5",
+  ink: "#0f172a",
+  ink2: "#475569",
+  ink3: "#8a92a3",
+  accent: "#4361ee",
+  accentSoft: "#eef1fd",
+  prev: "#b7bfcc",
+  green: "#16a34a",
+  red: "#dc2626",
+};
+const card = { background: C.card, border: `1px solid ${C.line}`, borderRadius: "14px" };
+const STORE_TZ = "Europe/Brussels";
 
 function useIsMobile() {
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 820px)");
+    const mq = window.matchMedia("(max-width: 900px)");
     const update = () => setMobile(mq.matches);
     update();
     mq.addEventListener("change", update);
@@ -23,38 +44,41 @@ function useIsMobile() {
   return mobile;
 }
 
-const ui = {
-  page: {
-    padding: "28px 36px",
-    background: "#f7f8fa",
-    minHeight: "100vh",
-    fontFamily: "Inter, system-ui, -apple-system, sans-serif",
-    color: "#0f172a",
-  },
-  card: {
-    background: "#ffffff",
-    borderRadius: "16px",
-    border: "1px solid #eceef2",
-    boxShadow: "0 1px 2px rgba(15,23,42,0.04)",
-  },
-  label: {
-    fontSize: "11px",
-    fontWeight: 600,
-    color: "#8a92a3",
-    textTransform: "uppercase",
-    letterSpacing: "0.7px",
-  },
+const brusselsDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const shiftDay = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000) + 1;
+const fmtDay = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+// Landnaam (Shopify-verzendadres) → vlag
+const COUNTRY_CODE = {
+  "United States": "US", "United Kingdom": "GB", Canada: "CA", Australia: "AU", "New Zealand": "NZ", Italy: "IT", Italia: "IT",
+  Netherlands: "NL", Belgium: "BE", France: "FR", Germany: "DE", Ireland: "IE", Sweden: "SE", Israel: "IL", Spain: "ES",
+  Switzerland: "CH", Austria: "AT", Denmark: "DK", Norway: "NO", Portugal: "PT",
+};
+const flagOf = (country) => {
+  const cc = COUNTRY_CODE[country] || (/^[A-Z]{2}$/.test(country || "") ? country : "");
+  return cc ? String.fromCodePoint(...[...cc].map((ch) => 127397 + ch.charCodeAt(0))) : "🌐";
 };
 
+/* ================= pagina ================= */
 export default function Dashboard() {
   const [data, setData] = useState(null);
+  const [dates, setDates] = useState(null); // { from, to }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [dateRange, setDateRange] = useState("today");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
-  const [refreshedAt, setRefreshedAt] = useState("");
   const [storeTime, setStoreTime] = useState("");
+  const [metric, setMetric] = useState("revenue");
+  const [orders, setOrders] = useState([]);
+  const [fm, setFm] = useState(null); // funnel metrics (geselecteerde periode)
+  const [fmPrev, setFmPrev] = useState(null); // funnel metrics (vorige periode)
+  const [fmToday, setFmToday] = useState(null); // funnel metrics (vandaag, voor Live)
+  const [cv, setCv] = useState(null); // checkout-bezoekers (geselecteerde periode) — wie de checkout bereikte
+  const [cvPrev, setCvPrev] = useState(null);
+  const [cvToday, setCvToday] = useState(null);
+  const [spin, setSpin] = useState(false);
   const inFlight = useRef(false);
   const isMobile = useIsMobile();
 
@@ -66,29 +90,15 @@ export default function Dashboard() {
 
   // silent = achtergrond-refresh: geen loading-flikkering, fouten stil houden
   const fetchData = async (silent = false) => {
-    if (inFlight.current) return; // vorige refresh loopt nog
+    if (inFlight.current) return;
     inFlight.current = true;
-    if (!silent) {
-      setLoading(true);
-      setError("");
-    }
+    if (!silent) { setLoading(!data); setError(""); }
     try {
-      const url =
-        dateRange === "custom"
-          ? `/api/dashboard?range=custom&from=${customFrom}&to=${customTo}`
-          : `/api/dashboard?range=${dateRange}`;
-      const response = await fetch(url);
-      const result = await response.json();
+      const url = dateRange === "custom" ? `/api/dashboard?range=custom&from=${customFrom}&to=${customTo}` : `/api/dashboard?range=${dateRange}`;
+      const result = await fetch(url).then((r) => r.json());
       if (!result.success) throw new Error(result.error);
       setData(result.data);
-      setRefreshedAt(
-        new Date().toLocaleString("en-GB", {
-          day: "numeric",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-      );
+      setDates({ from: result.dateFrom, to: result.dateTo });
     } catch (err) {
       if (!silent) setError(err.message);
     } finally {
@@ -97,310 +107,523 @@ export default function Dashboard() {
     }
   };
 
-  // Auto-refresh: elke 3s op Today (live meekijken), elke 30s op andere periodes.
-  // Pauzeert automatisch als het tabblad niet zichtbaar is.
+  // Auto-refresh: elke 3s op Today (live meekijken), elke 30s op andere periodes; pauzeert als het tabblad verborgen is
   useEffect(() => {
-    const intervalMs = dateRange === "today" ? 3000 : 30000;
-    const id = setInterval(() => {
-      if (document.visibilityState === "visible") fetchData(true);
-    }, intervalMs);
+    const id = setInterval(() => { if (document.visibilityState === "visible") fetchData(true); }, dateRange === "today" ? 3000 : 30000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateRange, customFrom, customTo]);
 
+  // Laatste orders (Live orders + Recent activity), elke 30s
+  useEffect(() => {
+    const load = () => fetch("/api/latest-orders").then((r) => r.json()).then((res) => { if (res.success) setOrders(res.orders || []); }).catch(() => {});
+    load();
+    const iv = setInterval(load, 30000);
+    return () => clearInterval(iv);
+  }, []);
+
+  // Funnelbezoekers: geselecteerde periode + vorige periode (elke 60s)
+  useEffect(() => {
+    if (!dates?.from) return;
+    const n = daysBetween(dates.from, dates.to);
+    const pFrom = shiftDay(dates.from, -n), pTo = shiftDay(dates.from, -1);
+    const get = (f, t) => fetch(`/api/funnel-metrics?from=${f}&to=${t}`).then((r) => r.json()).then((r) => (r && r.success !== false ? r : null)).catch(() => null);
+    const getCv = (f, t) => fetch(`/api/checkout-visits?from=${f}&to=${t}`).then((r) => r.json()).then((r) => (r && r.success ? r.rows || [] : null)).catch(() => null);
+    const load = () => Promise.all([get(dates.from, dates.to), get(pFrom, pTo), getCv(dates.from, dates.to), getCv(pFrom, pTo)]).then(([a, b, c, d]) => { setFm(a); setFmPrev(b); setCv(c); setCvPrev(d); });
+    load();
+    const iv = setInterval(load, 60000);
+    return () => clearInterval(iv);
+  }, [dates?.from, dates?.to]);
+
+  // Live: bezoekers en checkout-kliks van vandaag (elke 60s)
+  useEffect(() => {
+    const load = () => {
+      const d = new Date().toISOString().slice(0, 10);
+      fetch(`/api/funnel-metrics?from=${d}&to=${d}`).then((r) => r.json()).then((r) => setFmToday(r && r.success !== false ? r : null)).catch(() => {});
+      fetch(`/api/checkout-visits`).then((r) => r.json()).then((r) => setCvToday(r && r.success ? r.rows || [] : null)).catch(() => {}); // zonder datum = vandaag (Miami-dag)
+    };
+    load();
+    const iv = setInterval(load, 60000);
+    return () => clearInterval(iv);
+  }, []);
+
   // Live klok in de tijdzone van de winkel
   useEffect(() => {
-    const tick = () =>
-      setStoreTime(new Date().toLocaleTimeString("en-GB", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+    const tick = () => setStoreTime(new Date().toLocaleTimeString("en-GB", { timeZone: STORE_TZ, hour: "2-digit", minute: "2-digit" }));
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, []);
 
-  const formatCurrency = (value) =>
-    new Intl.NumberFormat("en-IE", {
-      style: "currency",
-      currency: (data && data.currency) || "EUR",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(value || 0);
+  const currency = (data && data.currency) || "EUR";
+  const money = (v) => new Intl.NumberFormat("en-IE", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0);
+  const moneyShort = (v) => new Intl.NumberFormat("en-IE", { style: "currency", currency, maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 }).format(v || 0);
 
-  const Change = ({ value, muted }) => {
-    const v = value || 0;
-    const up = v >= 0;
-    if (muted) return <span style={{ fontSize: "12px", color: "#8a92a3" }}>{muted}</span>;
+  if (loading && !data)
+    return <div style={{ background: C.bg, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: C.ink3, fontFamily: "Inter, system-ui, sans-serif" }}>Loading…</div>;
+  if (error && !data)
     return (
-      <span
-        style={{
-          fontSize: "12px",
-          fontWeight: 600,
-          color: up ? "#16a34a" : "#dc2626",
-          background: up ? "#f0fdf4" : "#fef2f2",
-          padding: "2px 8px",
-          borderRadius: "999px",
-        }}
-      >
-        {up ? "↗" : "↘"} {Math.abs(v).toFixed(1)}%
-      </span>
+      <div style={{ background: C.bg, minHeight: "100vh", padding: "28px", fontFamily: "Inter, system-ui, sans-serif" }}>
+        <div style={{ ...card, padding: "24px", color: C.red }}>Error: {error}</div>
+      </div>
     );
+  if (!data) return null;
+
+  const prev = data.previous || {};
+  const chart = data.revenueChart || { points: [], compare: [] };
+  const hourly = chart.granularity === "hour";
+  const isToday = !!data.sameTimeCompare;
+  // Vandaag: de lijn stopt bij het huidige uur (wat erna komt is nog niet gebeurd)
+  const nowHour = parseInt(new Date().toLocaleString("en-GB", { timeZone: STORE_TZ, hour: "2-digit", hourCycle: "h23" }), 10);
+  const cutAt = hourly && isToday ? nowHour + 1 : Infinity;
+  const pts = chart.points || [];
+  const cmp = chart.compare || [];
+  const series = (fn, list) => list.map((p, i) => (i < (list === pts ? cutAt : Infinity) ? fn(p) : null));
+  const hasDaily = !hourly; // profit / ad spend per bucket bestaat alleen per dag
+
+  // Funnel-totalen (unieke bezoekers op de eerste pagina, pageviews, checkout-kliks) + dagreeks voor conversie
+  const fmTotals = (r) => {
+    const t = { u: 0, pv: 0, cc: 0, days: {} };
+    for (const f of r?.funnels || []) {
+      if (/\.vercel\.app$/i.test(f.host || "")) continue;
+      t.u += f.totalUniques || 0;
+      t.cc += f.checkoutClicks || 0;
+      t.pv += (f.steps || []).reduce((s, x) => s + (x.pv || 0), 0);
+      for (const d of f.series || []) { const o = (t.days[d.d] = t.days[d.d] || { u: 0 }); o.u += d.u || 0; }
+    }
+    return t;
   };
+  const fT = fm ? fmTotals(fm) : null, fP = fmPrev ? fmTotals(fmPrev) : null, fNow = fmToday ? fmTotals(fmToday) : null;
+  const conv = fT && fT.u > 0 ? (data.totalOrders / fT.u) * 100 : null;
+  const convPrev = fP && fP.u > 0 ? ((prev.totalOrders || 0) / fP.u) * 100 : null;
+  const convSeries = fm && hasDaily ? pts.map((p) => { const u = fT.days[p.label]?.u || 0; return u > 0 ? (p.orders / u) * 100 : 0; }) : null;
 
-  if (loading)
-    return (
-      <div style={{ ...ui.page, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <span style={{ color: "#8a92a3" }}>Loading…</span>
-      </div>
-    );
-  if (error)
-    return (
-      <div style={ui.page}>
-        <div style={{ ...ui.card, padding: "24px", color: "#dc2626" }}>Error: {error}</div>
-      </div>
-    );
-  if (!data) return <div style={ui.page}>No data</div>;
+  // Checkouts gestart = unieke bezoekers van de checkout-pagina (per dag opgeteld); add to cart = kliks naar de checkout
+  const cvSum = (rows) => (rows || []).reduce((s, r) => s + (r.visitors || 0), 0);
+  const cvByDay = {};
+  (cv || []).forEach((r) => { cvByDay[r.day] = (cvByDay[r.day] || 0) + (r.visitors || 0); });
+  const cvByDayPrev = {};
+  (cvPrev || []).forEach((r) => { cvByDayPrev[r.day] = (cvByDayPrev[r.day] || 0) + (r.visitors || 0); });
+  const checkouts = cv ? cvSum(cv) : null, checkoutsPrev = cvPrev ? cvSum(cvPrev) : null;
+  const pct = (a, b) => (b ? ((a - b) / Math.abs(b)) * 100 : a > 0 ? 100 : 0);
+  const rangeLabel = RANGES.find((r) => r.value === dateRange)?.label || "";
+  const periodText = dates ? (dates.from === dates.to ? fmtDay(dates.from) : `${fmtDay(dates.from)} – ${fmtDay(dates.to)}`) : "";
 
-  // Meta-accounts die een fout gaven (token verlopen, rate limit, …) — getoond onder "Ad Spend (Meta)"
-  const metaErrors = Object.entries(data?.metaAccounts || {}).filter(([, a]) => a && a.error).map(([id, a]) => ({ id, message: a.message || "unknown error" }));
+  const KPIS = [
+    { label: "Revenue", value: money(data.revenue), prev: money(prev.revenue), change: data.revenueChange, cur: series((p) => p.revenue, pts), cmp: cmp.map((p) => p.revenue), sub: data.shippingProfit > 0 ? `incl. ${money(data.shippingProfit)} shipping` : null },
+    { label: "Net profit", value: money(data.netProfit), prev: money(prev.netProfit), change: data.profitChange, accent: data.netProfit >= 0 ? C.green : C.red, cur: hasDaily ? pts.map((p) => p.profit) : null, cmp: hasDaily ? cmp.map((p) => p.profit) : null, sub: `${(data.profitPercent || 0).toFixed(1)}% margin · after ${money(data.cogsAndFees)} COGS & fees` },
+    { label: "Orders", value: String(data.totalOrders || 0), prev: String(prev.totalOrders || 0), change: data.ordersChange, cur: series((p) => p.orders, pts), cmp: cmp.map((p) => p.orders) },
+    { label: "AOV", value: money(data.avgOrderValue), prev: money(prev.avgOrderValue), change: data.aovChange, cur: series((p) => (p.orders ? p.revenue / p.orders : 0), pts), cmp: cmp.map((p) => (p.orders ? p.revenue / p.orders : 0)) },
+    { label: "Ad spend (Meta)", value: money(data.adSpend), prev: money(prev.adSpend), change: pct(data.adSpend, prev.adSpend), neutral: true, cur: hasDaily ? pts.map((p) => p.adSpend || 0) : null, cmp: hasDaily ? cmp.map((p) => p.adSpend || 0) : null, sub: `${(data.adSpendPercent || 0).toFixed(1)}% of revenue` },
+    { label: "ROAS", value: data.adSpend > 0 ? (data.roas || 0).toFixed(2) : "—", prev: prev.roas ? prev.roas.toFixed(2) : "—", change: prev.roas && data.adSpend > 0 ? pct(data.roas, prev.roas) : null, cur: hasDaily ? pts.map((p) => (p.adSpend ? p.revenue / p.adSpend : 0)) : null, cmp: hasDaily ? cmp.map((p) => (p.adSpend ? p.revenue / p.adSpend : 0)) : null },
+    { label: "CAC", value: data.totalOrders > 0 ? money(data.cac) : "—", prev: prev.totalOrders > 0 ? money(prev.cac) : "—", change: data.totalOrders > 0 && prev.cac ? data.cacChange : null, lowerIsBetter: true, cur: hasDaily ? pts.map((p) => (p.orders ? (p.adSpend || 0) / p.orders : 0)) : null, cmp: hasDaily ? cmp.map((p) => (p.orders ? (p.adSpend || 0) / p.orders : 0)) : null },
+    { label: "Conv. rate", value: conv == null ? "—" : `${conv.toFixed(2)}%`, prev: convPrev == null ? "—" : `${convPrev.toFixed(2)}%`, change: conv != null && convPrev ? pct(conv, convPrev) : null, cur: convSeries, cmp: null, sub: fT ? `${fT.u.toLocaleString()} funnel visitors` : "loading visitors…" },
+    { label: "Checkouts started", value: checkouts == null ? "–" : checkouts.toLocaleString(), prev: checkoutsPrev == null ? "–" : checkoutsPrev.toLocaleString(), change: checkouts != null && checkoutsPrev ? pct(checkouts, checkoutsPrev) : null, cur: cv && hasDaily ? pts.map((p) => cvByDay[p.label] || 0) : null, cmp: cvPrev && hasDaily ? cmp.map((p) => cvByDayPrev[p.label] || 0) : null, sub: fT ? `${fT.cc.toLocaleString()} add-to-cart clicks · ${checkouts && data.totalOrders ? ((data.totalOrders / checkouts) * 100).toFixed(1) + "% bought" : "—"}` : "add-to-cart clicks loading…" },
+  ];
+
+  // Needs attention
+  const metaErrors = Object.entries(data.metaAccounts || {}).filter(([, a]) => a && a.error).map(([id, a]) => ({ id, message: a.message || "unknown error" }));
+  const attention = [
+    ...metaErrors.map((e) => ({ tone: "red", title: "Meta ad account error", text: `act_${e.id}: ${e.message}` })),
+    ...(data.isAdmin && (data.unmatchedCampaigns || []).length
+      ? [{ tone: "amber", title: `${data.unmatchedCampaigns.length} campaign${data.unmatchedCampaigns.length > 1 ? "s" : ""} not linked to a product`, text: `${money(data.unmatchedCampaigns.reduce((s, c) => s + c.spend, 0))} spend without a product`, href: "/product-economics" }]
+      : []),
+  ];
+
+  const todayStr = brusselsDay();
+  const purchasesToday = orders.filter((o) => brusselsDay(new Date(o.createdAt)) === todayStr).length;
+
+  const metricMeta = {
+    revenue: { title: "Total sales", value: money(data.revenue), prev: money(prev.revenue), cur: series((p) => p.revenue, pts), cmp: cmp.map((p) => p.revenue), fmt: moneyShort },
+    orders: { title: "Orders", value: String(data.totalOrders || 0), prev: String(prev.totalOrders || 0), cur: series((p) => p.orders, pts), cmp: cmp.map((p) => p.orders), fmt: (v) => String(Math.round(v)) },
+    profit: { title: "Net profit", value: money(data.netProfit), prev: money(prev.netProfit), cur: pts.map((p) => p.profit), cmp: cmp.map((p) => p.profit), fmt: moneyShort },
+  };
+  const tabs = hasDaily ? ["revenue", "orders", "profit"] : ["revenue", "orders"];
+  const m = metricMeta[tabs.includes(metric) ? metric : "revenue"];
+  const xLabels = pts.map((p) => (hourly ? p.label : fmtDay(p.label)));
+
+  const QUICK = [
+    { href: "/product-launching", title: "Product Pipeline", sub: "Launch a new product", icon: "rocket" },
+    { href: "/product-economics", title: "Product Economics", sub: "Costs, prices & margins", icon: "box" },
+    { href: "/subscriptions", title: "Membership", sub: "Rebills & retention", icon: "heart" },
+    { href: "/attribution", title: "Ad Attribution", sub: "Which ads bring the sales", icon: "target" },
+    { href: "/funnel-metrics", title: "Funnel Metrics", sub: "Visitors per funnel step", icon: "funnel" },
+    { href: "/ab-test", title: "A/B Tests", sub: "Running experiments", icon: "flask" },
+  ];
+
+  const pill = { display: "inline-flex", alignItems: "center", gap: "6px", background: C.card, border: `1px solid ${C.line}`, borderRadius: "10px", padding: "6px 10px", fontSize: "13px", color: C.ink3 };
+
   return (
-    <div
-      style={{
-        ...ui.page,
-        padding: isMobile ? "16px 14px" : ui.page.padding,
-        display: "flex",
-        flexDirection: isMobile ? "column" : "row",
-        gap: "20px",
-        alignItems: "stretch",
-      }}
-    >
+    <div style={{ background: C.bg, minHeight: "100vh", padding: isMobile ? "14px 12px 40px" : "18px 24px 48px", fontFamily: "Inter, system-ui, -apple-system, sans-serif", color: C.ink, boxSizing: "border-box" }}>
       <SaleNotifier />
-      {/* Hoofdkolom */}
-      <div style={{ flex: 1, minWidth: 0 }}>
-      {/* Header */}
-      <div style={{ marginBottom: "24px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: "26px", fontWeight: 700, letterSpacing: "-0.5px" }}>Dashboard</h1>
-          <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "#8a92a3" }}>refreshed {refreshedAt}</p>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <button
-            onClick={() => fetchData(true)}
-            title="Refreshes automatically every 3 seconds on Today"
-            style={{ padding: "10px 16px", background: "#ffffff", border: "1px solid #eceef2", borderRadius: "12px", cursor: "pointer", fontSize: "12.5px", fontWeight: 600, color: "#334155" }}
-          >
-            ⟳ Refresh
-          </button>
-          <div style={{ display: "flex", gap: "4px", background: "#ffffff", border: "1px solid #eceef2", borderRadius: "12px", padding: "4px" }}>
-            {RANGES.map(({ label, value }) => (
-              <button
-                key={value}
-                onClick={() => setDateRange(value)}
-                style={{
-                  padding: "7px 14px",
-                  background: dateRange === value ? "#0f172a" : "transparent",
-                  color: dateRange === value ? "#ffffff" : "#64748b",
-                  border: "none",
-                  borderRadius: "9px",
-                  cursor: "pointer",
-                  fontSize: "12.5px",
-                  fontWeight: 600,
-                  transition: "all 0.15s",
-                }}
-              >
-                {label}
-              </button>
-            ))}
-            <button
-              onClick={() => setDateRange("custom")}
-              style={{
-                padding: "7px 14px",
-                background: dateRange === "custom" ? "#0f172a" : "transparent",
-                color: dateRange === "custom" ? "#ffffff" : "#64748b",
-                border: "none",
-                borderRadius: "9px",
-                cursor: "pointer",
-                fontSize: "12.5px",
-                fontWeight: 600,
-              }}
-            >
-              Custom
-            </button>
-          </div>
-          {dateRange === "custom" && (
-            <div style={{ display: "flex", alignItems: "center", gap: "6px", background: "#ffffff", border: "1px solid #eceef2", borderRadius: "12px", padding: "5px 10px" }}>
-              <input
-                type="date"
-                value={customFrom}
-                onChange={(e) => setCustomFrom(e.target.value)}
-                style={{ border: "none", outline: "none", fontSize: "12.5px", color: "#334155", fontFamily: "inherit", background: "transparent" }}
-              />
-              <span style={{ color: "#94a3b8", fontSize: "12px" }}>→</span>
-              <input
-                type="date"
-                value={customTo}
-                onChange={(e) => setCustomTo(e.target.value)}
-                style={{ border: "none", outline: "none", fontSize: "12.5px", color: "#334155", fontFamily: "inherit", background: "transparent" }}
-              />
-            </div>
-          )}
-        </div>
-      </div>
+      <style>{`@keyframes jjSpin{to{transform:rotate(360deg)}}@keyframes jjPulse{0%,100%{opacity:1}50%{opacity:.35}}.jj-q:hover{border-color:#cdd3de!important;background:#fbfbfd!important}.jj-tab{border:0;background:transparent;padding:6px 12px;border-radius:8px;font:inherit;font-size:13px;color:${C.ink3};cursor:pointer}.jj-tab.on{background:#fff;color:${C.ink};box-shadow:0 1px 2px rgba(15,23,42,.08);font-weight:600}`}</style>
 
-      {/* ===== REVENUE CHART — bovenaan ===== */}
-      <div style={{ ...ui.card, padding: "16px 16px 6px 16px", marginBottom: "20px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "2px" }}>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <span style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155" }}>
-                Revenue {data.revenueChart?.granularity === "hour" ? "Per Hour" : "Per Day"}
-              </span>
-              <Change value={data.revenueChange} />
-            </div>
-            <div style={{ fontSize: "20px", fontWeight: 700, letterSpacing: "-0.4px", marginTop: "2px", color: "#0f172a" }}>
-              {formatCurrency(data.revenue)}
-            </div>
-            <div style={{ fontSize: "11.5px", color: "#8a92a3", marginTop: "3px" }}>
-              🕐 Store time {storeTime} (Brussels)
-            </div>
-          </div>
-          <span style={{ fontSize: "11px", color: "#8a92a3", textAlign: "right" }}>
-            net profit: <b style={{ color: data.netProfit >= 0 ? "#16a34a" : "#dc2626" }}>{formatCurrency(data.netProfit)}</b>
-            {data.revenueChart?.granularity === "hour" && (
-              <span style={{ display: "block", marginTop: "2px", color: "#a4adbd" }}>
-                ─ today &nbsp;·&nbsp; ╌ yesterday
-              </span>
-            )}
+      {/* ===== Filterbalk ===== */}
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
+        <label style={{ ...pill, position: "relative", cursor: "pointer" }}>
+          Range
+          <b style={{ color: C.ink, fontWeight: 600 }}>{rangeLabel}</b>
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 3.5l3 3 3-3" /></svg>
+          <select value={dateRange} onChange={(e) => setDateRange(e.target.value)} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }} aria-label="Range">
+            {RANGES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+          </select>
+        </label>
+        <span style={pill}>Compare <b style={{ color: C.ink, fontWeight: 600 }}>{isToday ? "Yesterday, same time" : "Previous period"}</b></span>
+        {dateRange === "custom" && (
+          <span style={{ ...pill, padding: "4px 10px" }}>
+            <input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} style={{ border: 0, outline: 0, font: "inherit", fontSize: "13px", color: C.ink, background: "transparent" }} />
+            <span>→</span>
+            <input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} style={{ border: 0, outline: 0, font: "inherit", fontSize: "13px", color: C.ink, background: "transparent" }} />
           </span>
-        </div>
-        <RevenueChart chart={data.revenueChart} formatCurrency={formatCurrency} live={!!data.sameTimeCompare} />
-      </div>
-
-      {/* Summary cards */}
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: isMobile ? "10px" : "16px", marginBottom: "16px" }}>
-        <Card compareLabel={data.sameTimeCompare ? "vs. yesterday, same time" : undefined} label="Total Orders" value={data.totalOrders || 0} change={data.ordersChange} />
-        <Card compareLabel={data.sameTimeCompare ? "vs. yesterday, same time" : undefined} label="Net Profit" value={formatCurrency(data.netProfit)} change={data.profitChange} accent={data.netProfit >= 0 ? "#16a34a" : "#dc2626"} />
-        <Card
-          compareLabel={data.sameTimeCompare ? "vs. yesterday, same time" : undefined}
-          label="Revenue"
-          value={formatCurrency(data.revenue)}
-          change={data.revenueChange}
-          extra={data.shippingProfit > 0 ? `incl. ${formatCurrency(data.shippingProfit)} shipping \u2014 100% profit` : undefined}
-        />
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(6, 1fr)", gap: isMobile ? "10px" : "16px", marginBottom: "20px" }}>
-        <Card compareLabel={data.sameTimeCompare ? "vs. yesterday, same time" : undefined} small label="Profit %" value={`${(data.profitPercent || 0).toFixed(1)}%`} change={data.profitPercentChange} />
-        <Card compareLabel={data.sameTimeCompare ? "vs. yesterday, same time" : undefined} small label="Blended ROAS" value={data.adSpend > 0 ? (data.roas || 0).toFixed(2) : "—"} sub="revenue / ad spend" />
-        <Card compareLabel={data.sameTimeCompare ? "vs. yesterday, same time" : undefined} small label="Avg. Order Value" value={formatCurrency(data.avgOrderValue)} change={data.aovChange} />
-        <Card compareLabel={data.sameTimeCompare ? "vs. yesterday, same time" : undefined} small label="COGS + Fees" value={formatCurrency(data.cogsAndFees)} sub={`COGS ${formatCurrency(data.cogs)} · fees ${formatCurrency(data.fees)}`} />
-        <Card
-          compareLabel={data.sameTimeCompare ? "vs. yesterday, same time" : undefined}
-          small
-          label="Ad Spend (Meta)"
-          value={formatCurrency(data.adSpend)}
-          sub={metaErrors.length
-            ? <span style={{ color: "#dc2626" }} title={metaErrors.map((e) => `act_${e.id}: ${e.message}`).join("\n")}>Meta: {metaErrors[0].message}{metaErrors.length > 1 ? ` (${metaErrors.length} accounts)` : ""}</span>
-            : `${(data.adSpendPercent || 0).toFixed(1)}% of revenue`}
-        />
-        <Card
-          compareLabel={data.sameTimeCompare ? "vs. yesterday, same time" : undefined}
-          small
-          label="CAC"
-          value={data.totalOrders > 0 ? formatCurrency(data.cac) : "—"}
-          change={data.cacChange}
-          lowerIsBetter
-        />
-      </div>
-
-      {/* Products */}
-      <div style={{ ...ui.card, padding: isMobile ? "16px 12px" : "24px" }}>
-        <h2 style={{ margin: "0 0 16px 0", fontSize: "14px", fontWeight: 600, color: "#334155" }}>Products — Ranked by Profit</h2>
-        <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-        <table style={{ width: "100%", minWidth: isMobile ? "640px" : "auto", borderCollapse: "collapse", fontSize: "13px" }}>
-          <thead>
-            <tr>
-              {["Product", "Orders", "ROAS", "Profit €", "Profit %", "CVR", "Ad Spend", "Total Revenue"].map((h, i) => (
-                <th
-                  key={h}
-                  style={{
-                    padding: "10px 12px",
-                    textAlign: i === 0 ? "left" : "right",
-                    ...ui.label,
-                    borderBottom: "1px solid #eceef2",
-                  }}
-                >
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {data.products && data.products.length > 0 ? (
-              data.products.map((product, idx) => (
-                <tr key={idx} style={{ borderBottom: idx < data.products.length - 1 ? "1px solid #f4f5f7" : "none" }}>
-                  <td style={{ padding: "10px 12px" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                      {product.image ? (
-                        <img
-                          src={product.image}
-                          alt={product.name}
-                          style={{ width: "38px", height: "38px", borderRadius: "10px", objectFit: "cover", border: "1px solid #eceef2", background: "#f7f8fa" }}
-                        />
-                      ) : (
-                        <div
-                          style={{
-                            width: "38px",
-                            height: "38px",
-                            borderRadius: "10px",
-                            background: "#f1f5f9",
-                            border: "1px solid #eceef2",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: "14px",
-                            fontWeight: 600,
-                            color: "#94a3b8",
-                          }}
-                        >
-                          {product.name?.charAt(0) || "?"}
-                        </div>
-                      )}
-                      <span style={{ fontWeight: 600, color: "#0f172a" }}>{product.name}</span>
-                    </div>
-                  </td>
-                  <td style={cellR}>{product.orders || 0}</td>
-                  <td style={cellR}>{product.roas != null ? product.roas.toFixed(2) : "—"}</td>
-                  <td style={{ ...cellR, fontWeight: 700, color: product.profit >= 0 ? "#16a34a" : "#dc2626" }}>{formatCurrency(product.profit)}</td>
-                  <td style={{ ...cellR, fontWeight: 600, color: product.profitPercent == null ? "#94a3b8" : product.profitPercent >= 0 ? "#16a34a" : "#dc2626" }}>
-                    {product.profitPercent != null ? `${product.profitPercent.toFixed(1)}%` : "—"}
-                  </td>
-                  <td style={cellR}>{product.cvr != null ? `${product.cvr.toFixed(1)}%` : "—"}</td>
-                  <td style={cellR}>{product.adSpend > 0 ? formatCurrency(product.adSpend) : "—"}</td>
-                  <td style={cellR}>{formatCurrency(product.revenue)}</td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan="8" style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>No sales in this period.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-        </div>
-        <p style={{ margin: "14px 0 0 0", fontSize: "12px", color: "#8a92a3" }}>
-          Ad spend matched by campaign name • product profit = revenue − COGS − payment fees − matched ad spend • CVR = orders / unique outbound clicks of the matched campaigns
-        </p>
-        {data.isAdmin && (data.unmatchedCampaigns || []).length > 0 && (
-          <p style={{ margin: "6px 0 0 0", fontSize: "12px", color: "#b45309", fontWeight: 600 }}>
-            ⚠ {(data.unmatchedCampaigns || []).length} campaign(s) with spend not linked to any product — link them in <a href="/product-economics" style={{ color: "#b45309" }}>Product Economics</a>
-          </p>
         )}
-      </div>
+        <span style={{ fontSize: "12.5px", color: C.ink3, marginLeft: "4px" }}>{periodText}</span>
+        <span style={{ marginLeft: "auto", fontSize: "12.5px", color: C.ink3 }}>Store time {storeTime} · Brussels</span>
+        <button
+          onClick={() => { setSpin(true); fetchData(true); setTimeout(() => setSpin(false), 700); }}
+          title="Refresh (updates automatically)"
+          style={{ width: "34px", height: "34px", border: `1px solid ${C.line}`, background: C.card, borderRadius: "10px", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", color: C.ink2 }}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ animation: spin ? "jjSpin .7s linear" : "none" }}><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
+        </button>
       </div>
 
-      {/* Rechterkolom: recente aankopen (op mobiel onderaan) */}
-      <RecentActivity formatCurrency={formatCurrency} isMobile={isMobile} />
+      <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", gap: "16px", alignItems: "flex-start" }}>
+        {/* ===== Hoofdkolom ===== */}
+        <div style={{ flex: 1, minWidth: 0, width: "100%" }}>
+          {/* Grote grafiek */}
+          <div style={{ ...card, padding: isMobile ? "14px 12px 8px" : "18px 20px 10px", marginBottom: "14px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+              <span style={{ fontSize: "15px", fontWeight: 700 }}>{m.title}</span>
+              <span style={{ fontSize: "13px", color: C.ink3 }}>{rangeLabel}</span>
+              <span style={{ fontSize: "13px", color: C.ink3 }}>vs {isToday ? "yesterday" : "previous period"}</span>
+              <div style={{ marginLeft: "auto", display: "flex", gap: "2px", background: "#f1f3f6", borderRadius: "10px", padding: "3px" }}>
+                {tabs.map((t) => (
+                  <button key={t} className={`jj-tab ${t === (tabs.includes(metric) ? metric : "revenue") ? "on" : ""}`} onClick={() => setMetric(t)}>
+                    {metricMeta[t].title}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", margin: "10px 0 6px" }}>
+              <div>
+                <div style={{ fontSize: isMobile ? "26px" : "30px", fontWeight: 700, letterSpacing: "-0.6px" }}>{m.value}</div>
+                <div style={{ fontSize: "12px", color: C.ink3, display: "flex", alignItems: "center", gap: "6px" }}><Dot c={C.accent} /> This period · {periodText}</div>
+              </div>
+              <div style={{ textAlign: "right" }}>
+                <div style={{ fontSize: isMobile ? "18px" : "22px", fontWeight: 600, color: C.ink3 }}>{m.prev}</div>
+                <div style={{ fontSize: "12px", color: C.ink3, display: "flex", alignItems: "center", gap: "6px", justifyContent: "flex-end" }}>Previous <Dot c={C.prev} /></div>
+              </div>
+            </div>
+            <LineChart cur={m.cur} cmp={m.cmp} labels={xLabels} fmt={m.fmt} height={isMobile ? 170 : 230} />
+          </div>
+
+          {/* KPI-kaarten */}
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, minmax(0,1fr))" : "repeat(3, minmax(0,1fr))", gap: isMobile ? "10px" : "14px", marginBottom: "14px" }}>
+            {KPIS.map((k) => <Kpi key={k.label} k={k} isMobile={isMobile} labels={xLabels} />)}
+          </div>
+
+          {/* Snelkoppelingen */}
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, minmax(0,1fr))" : "repeat(3, minmax(0,1fr))", gap: isMobile ? "10px" : "14px", marginBottom: "14px" }}>
+            {QUICK.map((q) => (
+              <a key={q.href} href={q.href} className="jj-q" style={{ ...card, display: "flex", alignItems: "center", gap: isMobile ? "10px" : "12px", padding: isMobile ? "12px" : "14px 16px", textDecoration: "none", color: C.ink, minWidth: 0 }}>
+                <span style={{ width: "34px", height: "34px", borderRadius: "9px", background: "#f1f3f6", display: "inline-flex", alignItems: "center", justifyContent: "center", color: C.ink2, flexShrink: 0 }}><Icon name={q.icon} /></span>
+                <span style={{ minWidth: 0 }}>
+                  <span style={{ display: "block", fontSize: "13.5px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{q.title}</span>
+                  <span style={{ display: "block", fontSize: "12px", color: C.ink3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{q.sub}</span>
+                </span>
+              </a>
+            ))}
+          </div>
+
+          {/* Top producten */}
+          <div style={{ ...card, padding: isMobile ? "14px 12px" : "16px 20px" }}>
+            <div style={{ display: "flex", alignItems: "center", marginBottom: "6px" }}>
+              <span style={{ fontSize: "15px", fontWeight: 700 }}>Top products</span>
+              <span style={{ fontSize: "12.5px", color: C.ink3, marginLeft: "8px" }}>ranked by profit</span>
+              <a href="/product-economics" style={{ marginLeft: "auto", fontSize: "13px", color: C.ink2, textDecoration: "none" }}>View all</a>
+            </div>
+            {(data.products || []).length === 0 && <div style={{ padding: "22px 0", textAlign: "center", color: C.ink3, fontSize: "13px" }}>No sales in this period.</div>}
+            {(() => {
+              const maxRev = Math.max(1, ...(data.products || []).map((p) => p.revenue || 0));
+              return (data.products || []).map((p, i) => (
+                <div key={p.name + i} style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0,1fr) auto" : "minmax(0,1fr) 120px 70px 110px 110px", alignItems: "center", gap: isMobile ? "8px" : "16px", padding: "11px 0", borderTop: `1px solid ${C.line2}` }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
+                    {p.image ? <img src={p.image} alt="" style={{ width: "34px", height: "34px", borderRadius: "9px", objectFit: "cover", border: `1px solid ${C.line}`, flexShrink: 0 }} />
+                      : <span style={{ width: "34px", height: "34px", borderRadius: "9px", background: "#f1f3f6", display: "inline-flex", alignItems: "center", justifyContent: "center", color: C.ink3, fontWeight: 600, flexShrink: 0 }}>{(p.name || "?").charAt(0)}</span>}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: "13.5px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
+                      <div style={{ fontSize: "12px", color: C.ink3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {p.orders || 0} order{p.orders === 1 ? "" : "s"}
+                        {p.roas != null ? ` · ROAS ${p.roas.toFixed(2)}` : ""}
+                        {p.adSpend > 0 ? ` · ${money(p.adSpend)} ads` : ""}
+                        {p.cvr != null ? ` · CVR ${p.cvr.toFixed(1)}%` : ""}
+                      </div>
+                    </div>
+                  </div>
+                  {!isMobile && <div style={{ height: "6px", background: "#eef0f4", borderRadius: "999px", overflow: "hidden" }}><div style={{ width: `${Math.max(2, ((p.revenue || 0) / maxRev) * 100)}%`, height: "100%", background: C.accent, borderRadius: "999px" }} /></div>}
+                  {!isMobile && <div style={{ textAlign: "right", fontSize: "13px", fontWeight: 600, color: p.profitPercent == null ? C.ink3 : p.profitPercent >= 0 ? C.green : C.red }}>{p.profitPercent != null ? `${p.profitPercent.toFixed(1)}%` : "—"}</div>}
+                  <div style={{ textAlign: "right", fontSize: "13.5px", fontWeight: 700, color: p.profit >= 0 ? C.green : C.red, fontVariantNumeric: "tabular-nums" }}>
+                    {money(p.profit)}
+                    {isMobile && <div style={{ fontSize: "11.5px", fontWeight: 500, color: C.ink3 }}>{money(p.revenue)} rev.</div>}
+                  </div>
+                  {!isMobile && <div style={{ textAlign: "right", fontSize: "13px", color: C.ink2, fontVariantNumeric: "tabular-nums" }}>{money(p.revenue)}</div>}
+                </div>
+              ));
+            })()}
+            {(data.products || []).length > 0 && !isMobile && (
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 120px 70px 110px 110px", gap: "16px", paddingTop: "8px", borderTop: `1px solid ${C.line2}`, fontSize: "11px", color: C.ink3, textTransform: "uppercase", letterSpacing: ".5px" }}>
+                <span>Product profit = revenue − COGS − fees − matched ad spend</span><span>Revenue share</span><span style={{ textAlign: "right" }}>Margin</span><span style={{ textAlign: "right" }}>Profit</span><span style={{ textAlign: "right" }}>Revenue</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ===== Rechterkolom ===== */}
+        <div style={{ width: isMobile ? "100%" : "320px", flexShrink: 0, display: "flex", flexDirection: "column", gap: "14px" }}>
+          {/* Needs attention */}
+          <div style={{ ...card, padding: "16px 18px" }}>
+            <div style={{ fontSize: "14px", fontWeight: 700, paddingBottom: "10px", borderBottom: `1px solid ${C.line2}`, marginBottom: "10px" }}>Needs attention</div>
+            {attention.length === 0 ? (
+              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                <span style={{ width: "30px", height: "30px", borderRadius: "999px", background: "#dcfce7", color: C.green, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                </span>
+                <span><b style={{ display: "block", fontSize: "13.5px" }}>All synced</b><span style={{ fontSize: "12.5px", color: C.ink3 }}>Nothing needs attention.</span></span>
+              </div>
+            ) : (
+              attention.map((a, i) => (
+                <a key={i} href={a.href || undefined} style={{ display: "flex", gap: "10px", padding: "8px 0", textDecoration: "none", color: C.ink, borderTop: i ? `1px solid ${C.line2}` : "none" }}>
+                  <span style={{ width: "8px", height: "8px", borderRadius: "999px", background: a.tone === "red" ? C.red : "#f59e0b", marginTop: "6px", flexShrink: 0 }} />
+                  <span><b style={{ display: "block", fontSize: "13px" }}>{a.title}</b><span style={{ fontSize: "12px", color: C.ink3, wordBreak: "break-word" }}>{a.text}</span></span>
+                </a>
+              ))
+            )}
+          </div>
+
+          {/* Live */}
+          <div style={{ ...card, padding: "16px 18px", background: "linear-gradient(180deg,#f7f8ff,#ffffff 60%)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <b style={{ fontSize: "14px" }}>Live</b>
+              <span style={{ width: "8px", height: "8px", borderRadius: "999px", background: "#22c55e", animation: "jjPulse 1.6s ease-in-out infinite" }} />
+              <span style={{ marginLeft: "auto", fontSize: "12.5px", color: C.ink3 }}>today</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "baseline", gap: "8px", margin: "8px 0 12px" }}>
+              <span style={{ fontSize: "34px", fontWeight: 700, letterSpacing: "-0.8px" }}>{fNow ? fNow.u.toLocaleString() : "–"}</span>
+              <span style={{ fontSize: "13px", color: C.ink3 }}>funnel visitors today</span>
+            </div>
+            {[
+              ["Page views", fNow ? fNow.pv : null, "#c7d2fe"],
+              ["Add to cart", fNow ? fNow.cc : null, "#a5b4fc"],
+              ["Checkouts started", cvToday ? cvSum(cvToday) : null, "#818cf8"],
+              ["Purchases", purchasesToday, C.accent],
+            ].map(([l, v, c]) => (
+              <div key={l} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "5px 0", fontSize: "13px" }}>
+                <Dot c={c} /> <span style={{ color: C.ink2 }}>{l}</span>
+                <span style={{ marginLeft: "auto", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{v == null ? "–" : v.toLocaleString()}</span>
+              </div>
+            ))}
+            <div style={{ borderTop: `1px solid ${C.line2}`, margin: "10px 0 6px" }} />
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 700, letterSpacing: ".6px", color: C.ink3, textTransform: "uppercase", marginBottom: "4px" }}>
+              <Dot c="#22c55e" /> Live orders
+            </div>
+            {orders.length === 0 && <div style={{ fontSize: "12.5px", color: C.ink3, padding: "6px 0" }}>No orders yet.</div>}
+            {orders.slice(0, 4).map((o) => {
+              const it = o.items?.[0];
+              return (
+                <div key={o.id} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "6px 0", fontSize: "13px" }}>
+                  <span title={o.country || ""}>{flagOf(o.country)}</span>
+                  <span style={{ color: C.ink2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{it ? `${it.quantity > 1 ? it.quantity + "x " : ""}${it.title}` : o.name}</span>
+                  <span style={{ marginLeft: "auto", fontWeight: 600, color: C.green, fontVariantNumeric: "tabular-nums" }}>{money(o.total)}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Recent activity */}
+          <div style={{ ...card, padding: "16px 8px 8px 18px" }}>
+            <div style={{ fontSize: "14px", fontWeight: 700, marginBottom: "6px" }}>Recent activity</div>
+            <div style={{ maxHeight: isMobile ? "none" : "560px", overflowY: "auto", paddingRight: "10px" }}>
+              {orders.length === 0 && <div style={{ fontSize: "12.5px", color: C.ink3, padding: "10px 0" }}>No purchases yet.</div>}
+              {orders.map((o) => {
+                const it = o.items?.[0];
+                const who = o.customerFull || o.customer || "Someone";
+                return (
+                  <div key={o.id} style={{ display: "flex", gap: "10px", padding: "10px 0", borderTop: `1px solid ${C.line2}`, alignItems: "flex-start" }}>
+                    <span style={{ width: "30px", height: "30px", borderRadius: "999px", border: `1px solid ${C.line}`, background: o.membership ? "#ecfdf5" : "#fff", color: o.membership ? C.green : C.ink3, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                      {o.membership
+                        ? <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.2l7.1-.6z" /></svg>
+                        : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6" /><circle cx="10" cy="20.5" r="1" /><circle cx="17" cy="20.5" r="1" /></svg>}
+                    </span>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: "13px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{o.membership ? "New member" : "New order"} · {who}</div>
+                      <div style={{ fontSize: "12px", color: C.ink3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {flagOf(o.country)} {it ? `${it.quantity > 1 ? it.quantity + "× " : ""}${it.title}` : o.name}
+                      </div>
+                      {o.tracked
+                        ? <div title={[o.campaign, o.ad, o.adId && `ad ${o.adId}`].filter(Boolean).join(" · ")} style={{ fontSize: "11px", color: "#4338ca", background: C.accentSoft, borderRadius: "6px", padding: "1px 6px", marginTop: "3px", display: "inline-block", maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", boxSizing: "border-box" }}>{adLabel(o.ad, it?.title) || o.campaign || `ad ${o.adId}`}</div>
+                        : null}
+                      <div style={{ fontSize: "11.5px", color: C.ink3, marginTop: "2px" }}>{timeAgo(o.createdAt)}</div>
+                    </div>
+                    <span style={{ fontSize: "13px", fontWeight: 600, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{money(o.total)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
+}
+
+/* ================= onderdelen ================= */
+
+function Dot({ c }) {
+  return <span style={{ width: "8px", height: "8px", borderRadius: "3px", background: c, display: "inline-block", flexShrink: 0 }} />;
+}
+
+function Kpi({ k, isMobile, labels }) {
+  const ch = k.change;
+  const good = ch == null ? null : k.lowerIsBetter ? ch <= 0 : ch >= 0;
+  return (
+    <div style={{ ...card, padding: isMobile ? "12px 12px 8px" : "14px 16px 10px", minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+        <span style={{ fontSize: "13px", fontWeight: 600 }}>{k.label}</span>
+        {ch != null && isFinite(ch) && Math.abs(ch) >= 0.1 && (
+          <span style={{ fontSize: "11px", fontWeight: 600, padding: "1px 6px", borderRadius: "6px", color: k.neutral ? C.ink2 : good ? C.green : C.red, background: k.neutral ? "#f1f3f6" : good ? "#f0fdf4" : "#fef2f2" }}>
+            {ch >= 0 ? "+" : "−"}{Math.abs(ch).toFixed(1)}%
+          </span>
+        )}
+        {k.delta != null && Math.abs(k.delta) >= 0.1 && (
+          <span style={{ fontSize: "11px", fontWeight: 600, padding: "1px 6px", borderRadius: "6px", color: k.delta >= 0 ? C.green : C.red, background: k.delta >= 0 ? "#f0fdf4" : "#fef2f2" }}>
+            {k.delta >= 0 ? "+" : "−"}{Math.abs(k.delta).toFixed(1)} pt
+          </span>
+        )}
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "8px", marginTop: "6px" }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: isMobile ? "18px" : "21px", fontWeight: 700, letterSpacing: "-0.4px", color: k.accent || C.ink, whiteSpace: "nowrap" }}>{k.value}</div>
+          <div style={{ fontSize: "11.5px", color: C.ink3, display: "flex", alignItems: "center", gap: "5px" }}><Dot c={C.accent} /> This period</div>
+        </div>
+        <div style={{ textAlign: "right", minWidth: 0 }}>
+          <div style={{ fontSize: "13px", color: C.ink3, fontWeight: 600, whiteSpace: "nowrap" }}>{k.prev}</div>
+          <div style={{ fontSize: "11.5px", color: C.ink3, display: "flex", alignItems: "center", gap: "5px", justifyContent: "flex-end" }}>Previous <Dot c={C.prev} /></div>
+        </div>
+      </div>
+      <Sparkline cur={k.cur} cmp={k.cmp} labels={labels} />
+      {k.sub && <div style={{ fontSize: "11.5px", color: C.ink3, marginTop: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{k.sub}</div>}
+    </div>
+  );
+}
+
+// Pad door de punten (null = niet tekenen, bv. uren die nog moeten komen)
+function pathFor(vals, x, y) {
+  let d = "", pen = false;
+  vals.forEach((v, i) => {
+    if (v == null || !isFinite(v)) { pen = false; return; }
+    d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)} `;
+    pen = true;
+  });
+  return d;
+}
+
+function Sparkline({ cur, cmp, labels }) {
+  const W = 300, H = 46, P = 4;
+  const n = Math.max(cur?.length || 0, cmp?.length || 0, 2);
+  const vals = [...(cur || []), ...(cmp || [])].filter((v) => v != null && isFinite(v));
+  const max = Math.max(...vals, 0), min = Math.min(...vals, 0);
+  const span = max - min || 1;
+  const x = (i) => P + (i * (W - 2 * P)) / (n - 1);
+  const y = (v) => H - P - ((v - min) / span) * (H - 2 * P);
+  const lastCur = cur ? cur.reduce((acc, v, i) => (v != null ? i : acc), -1) : -1;
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: "100%", height: "46px", display: "block", marginTop: "6px", overflow: "visible" }}>
+        {!cur && !cmp && <line x1={P} x2={W - P} y1={H - P} y2={H - P} stroke={C.line} strokeWidth="2" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
+        {cmp && <path d={pathFor(cmp, x, y)} fill="none" stroke={C.prev} strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />}
+        {cur && <path d={pathFor(cur, x, y)} fill="none" stroke={C.accent} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+        {cur && lastCur >= 0 && <circle cx={x(lastCur)} cy={y(cur[lastCur])} r="3" fill={C.accent} vectorEffect="non-scaling-stroke" />}
+      </svg>
+      {labels?.length > 1 && (
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10.5px", color: C.ink3, marginTop: "4px" }}>
+          <span>{labels[0]}</span><span>{labels[labels.length - 1]}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LineChart({ cur, cmp, labels, fmt, height = 230 }) {
+  const [hover, setHover] = useState(null);
+  // Breedte meten zodat de SVG niet uitgerekt wordt (anders worden de aslabels vervormd op smalle schermen)
+  const boxRef = useRef(null);
+  const [W, setW] = useState(1000);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(280, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const H = height, PAD = { t: 10, r: 10, b: 26, l: 52 };
+  const n = Math.max(cur?.length || 0, cmp?.length || 0);
+  if (!n) return <div ref={boxRef} style={{ height: `${height}px`, display: "flex", alignItems: "center", justifyContent: "center", color: C.ink3, fontSize: "13px" }}>No data for this period</div>;
+  const vals = [...(cur || []), ...(cmp || [])].filter((v) => v != null && isFinite(v));
+  const minV = Math.min(0, ...vals);
+  const ticks = niceTicks(Math.max(...vals, 0) || 1);
+  const maxV = ticks[ticks.length - 1];
+  const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
+  const x = (i) => PAD.l + (n > 1 ? (i * iw) / (n - 1) : iw / 2);
+  const y = (v) => PAD.t + ih - ((v - minV) / (maxV - minV || 1)) * ih;
+  const step = Math.max(1, Math.ceil(n / Math.max(3, Math.floor(W / 140))));
+  const lastCur = cur ? cur.reduce((acc, v, i) => (v != null ? i : acc), -1) : -1;
+  const curArea = cur && lastCur > 0 ? pathFor(cur, x, y) + `L${x(lastCur)},${y(minV)} L${x(cur.findIndex((v) => v != null))},${y(minV)} Z` : "";
+  const onMove = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const rel = ((e.clientX - r.left) / r.width) * W;
+    const i = Math.round(((rel - PAD.l) / iw) * (n - 1));
+    setHover(Math.max(0, Math.min(n - 1, i)));
+  };
+  return (
+    <div ref={boxRef} style={{ position: "relative" }}>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: `${H}px`, display: "block" }} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+        <defs>
+          <linearGradient id="jjArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={C.accent} stopOpacity="0.14" /><stop offset="100%" stopColor={C.accent} stopOpacity="0" /></linearGradient>
+        </defs>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} stroke={C.line2} strokeWidth="1" vectorEffect="non-scaling-stroke" />
+            <text x={PAD.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill={C.ink3} style={{ fontFamily: "inherit" }}>{fmt(t)}</text>
+          </g>
+        ))}
+        {cmp && <path d={pathFor(cmp, x, y)} fill="none" stroke={C.prev} strokeWidth="1.6" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />}
+        {curArea && <path d={curArea} fill="url(#jjArea)" stroke="none" />}
+        {cur && <path d={pathFor(cur, x, y)} fill="none" stroke={C.accent} strokeWidth="2.4" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+        {cur && lastCur >= 0 && <circle cx={x(lastCur)} cy={y(cur[lastCur])} r="5" fill={C.accent} stroke="#fff" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+        {hover != null && <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={PAD.t + ih} stroke="#cbd2dd" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+        {labels.map((l, i) => (i % step === 0 || i === n - 1) && (i === n - 1 ? (n - 1) % step >= step / 2 || (n - 1) % step === 0 : true) ? (
+          <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="11" fill={C.ink3} style={{ fontFamily: "inherit" }}>{l}</text>
+        ) : null)}
+      </svg>
+      {hover != null && (
+        <div style={{ position: "absolute", top: "4px", left: `calc(${(x(hover) / W) * 100}% + ${x(hover) / W > 0.7 ? "-170px" : "10px"})`, background: "#0f172a", color: "#fff", borderRadius: "8px", padding: "7px 10px", fontSize: "12px", pointerEvents: "none", width: "150px", boxSizing: "border-box" }}>
+          <div style={{ color: "#94a3b8", marginBottom: "3px" }}>{labels[hover]}</div>
+          <div style={{ display: "flex", justifyContent: "space-between" }}><span>This period</span><b>{cur && cur[hover] != null ? fmt(cur[hover]) : "–"}</b></div>
+          {cmp && <div style={{ display: "flex", justifyContent: "space-between", color: "#cbd5e1" }}><span>Previous</span><span>{cmp[hover] != null ? fmt(cmp[hover]) : "–"}</span></div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Icon({ name }) {
+  const p = { width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" };
+  if (name === "rocket") return <svg {...p}><path d="M5 15c-1.5 1.3-2 4-2 6 2 0 4.7-.5 6-2" /><path d="M9 18l-3-3c1-5 5-11 13-12-1 8-7 12-12 13z" /><circle cx="15" cy="9" r="1.6" /></svg>;
+  if (name === "box") return <svg {...p}><path d="M21 8l-9-5-9 5 9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" /></svg>;
+  if (name === "heart") return <svg {...p}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>;
+  if (name === "target") return <svg {...p}><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="0.8" fill="currentColor" /></svg>;
+  if (name === "funnel") return <svg {...p}><path d="M4 5h16l-6 7v6l-4 2v-8z" /></svg>;
+  return <svg {...p}><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3" /><path d="M7.5 15h9" /></svg>;
 }
 
 function timeAgo(iso) {
@@ -436,161 +659,6 @@ function adLabel(name, productTitle) {
   return out.length > 44 ? out.slice(0, 43) + "\u2026" : out;
 }
 
-function RecentActivity({ formatCurrency, isMobile }) {
-  const [orders, setOrders] = useState([]);
-  const [, setTick] = useState(0);
-
-  useEffect(() => {
-    const load = () =>
-      fetch("/api/latest-orders")
-        .then((r) => r.json())
-        .then((res) => {
-          if (res.success) setOrders(res.orders || []);
-        })
-        .catch(() => {});
-    load();
-    const iv = setInterval(load, 30000);
-    // "x min geleden" elke minuut verversen
-    const clock = setInterval(() => setTick((t) => t + 1), 60000);
-    return () => {
-      clearInterval(iv);
-      clearInterval(clock);
-    };
-  }, []);
-
-  return (
-    <div
-      style={{
-        ...ui.card,
-        width: isMobile ? "100%" : "272px",
-        boxSizing: "border-box",
-        flexShrink: 0,
-        padding: "20px 16px",
-        alignSelf: "stretch",
-        position: isMobile ? "static" : "sticky",
-        top: "28px",
-        maxHeight: isMobile ? "420px" : "calc(100vh - 56px)",
-        overflowY: "auto",
-      }}
-    >
-      <h2 style={{ margin: "0 0 14px 4px", fontSize: "14px", fontWeight: 700, color: "#0f172a" }}>
-        Recent activity
-      </h2>
-      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-        {orders.length === 0 && (
-          <p style={{ fontSize: "12px", color: "#94a3b8", textAlign: "center", padding: "16px 0" }}>
-            No purchases yet
-          </p>
-        )}
-        {orders.map((order) => {
-          const item = order.items?.[0];
-          const extra = (order.items?.length || 0) - 1;
-          return (
-            <div
-              key={order.id}
-              style={{
-                display: "flex",
-                gap: "10px",
-                padding: "10px",
-                background: order.membership ? "#ecfdf5" : "#f8fafc",
-                border: order.membership ? "1px solid #a7f3d0" : "1px solid transparent",
-                borderRadius: "12px",
-                alignItems: "flex-start",
-              }}
-            >
-              {item?.image ? (
-                <img
-                  src={item.image}
-                  alt=""
-                  style={{ width: "34px", height: "34px", borderRadius: "8px", objectFit: "cover", border: "1px solid #eceef2", flexShrink: 0 }}
-                />
-              ) : (
-                <div style={{ width: "34px", height: "34px", borderRadius: "8px", background: "#eef2f7", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px" }}>
-                  🛒
-                </div>
-              )}
-              <div style={{ minWidth: 0, flex: 1 }}>
-                {order.membership && (
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "10px", fontWeight: 800, letterSpacing: "0.4px", color: "#047857", background: "#d1fae5", borderRadius: "999px", padding: "2px 8px", marginBottom: "4px" }}>
-                    ★ MEMBERSHIP{order.gateway ? ` · ${order.gateway === "paypal" ? "PayPal" : "Card"}` : ""}
-                  </div>
-                )}
-                <div style={{ fontSize: "12.5px", color: "#334155", lineHeight: 1.45 }}>
-                  <b style={{ color: "#0f172a" }}>{order.customerFull || order.customer || "Someone"}</b>{" "}
-                  {order.membership ? "joined for" : "purchased"} <b style={{ color: "#16a34a" }}>{formatCurrency(order.total)}</b>
-                </div>
-                <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {item ? `${item.quantity}× ${item.title}` : order.name}
-                  {extra > 0 ? ` +${extra}` : ""}
-                </div>
-                {order.tracked ? (
-                  <div
-                    title={[order.campaign, order.ad, order.adId && `ad ${order.adId}`].filter(Boolean).join(" \u00b7 ") || "Tracked ad traffic"}
-                    style={{ fontSize: "11px", color: "#4338ca", background: "#eef2ff", borderRadius: "6px", padding: "2px 6px", marginTop: "4px", display: "inline-block", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                  >
-                    {adLabel(order.ad, item?.title) || order.campaign || `ad ${order.adId}`}
-                  </div>
-                ) : (
-                  <div style={{ fontSize: "11px", color: "#b8bfcb", marginTop: "4px" }}>no ad tracked</div>
-                )}
-                <div style={{ fontSize: "11px", color: "#94a3b8", marginTop: "2px" }}>{timeAgo(order.createdAt)}</div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-const cellR = { padding: "10px 12px", textAlign: "right", color: "#334155", fontVariantNumeric: "tabular-nums" };
-
-function Card({ label, value, change, sub, accent, small, compareLabel, extra, lowerIsBetter }) {
-  return (
-    <div style={{ ...ui.card, padding: small ? "18px 20px" : "22px 24px" }}>
-      <div style={{ ...ui.label, marginBottom: small ? "8px" : "10px" }}>{label}</div>
-      <div
-        style={{
-          fontSize: small ? "22px" : "28px",
-          fontWeight: 700,
-          letterSpacing: "-0.5px",
-          color: accent || "#0f172a",
-          marginBottom: "6px",
-        }}
-      >
-        {value}
-      </div>
-      {sub != null ? (
-        <span style={{ fontSize: "12px", color: "#8a92a3" }}>{sub}</span>
-      ) : (
-        <span>
-          {(() => {
-            const v = change || 0;
-            const up = v >= 0;
-            // Bij CAC is stijgen slecht en dalen goed — kleur en pijl los van elkaar
-            const good = lowerIsBetter ? v <= 0 : up;
-            return (
-              <span
-                style={{
-                  fontSize: "12px",
-                  fontWeight: 600,
-                  color: good ? "#16a34a" : "#dc2626",
-                  background: good ? "#f0fdf4" : "#fef2f2",
-                  padding: "2px 8px",
-                  borderRadius: "999px",
-                }}
-              >
-                {up ? "↗" : "↘"} {Math.abs(v).toFixed(1)}%
-              </span>
-            );
-          })()}
-          <span style={{ fontSize: "12px", color: "#8a92a3", marginLeft: "6px" }}>{compareLabel || "vs. previous period"}</span>
-        </span>
-      )}
-      {extra != null && <div style={{ fontSize: "11.5px", color: "#0e7490", fontWeight: 600, marginTop: "5px" }}>{extra}</div>}
-    </div>
-  );
-}
 
 /* ---------- realtime sale-notificaties (confetti + toast) ---------- */
 
@@ -753,7 +821,6 @@ function SaleNotifier() {
   );
 }
 
-/* ---------- moderne revenue line chart (y-as, smooth, gradient, hover) ---------- */
 
 function niceTicks(maxValue) {
   const max = Math.max(maxValue, 10);
@@ -771,192 +838,3 @@ function niceTicks(maxValue) {
   return ticks;
 }
 
-function RevenueChart({ chart, formatCurrency, live }) {
-  const [hover, setHover] = useState(null);
-  const days = chart?.points || [];
-  const compare = chart?.compare || null; // gisteren, per uur
-  const isHourly = chart?.granularity === "hour";
-
-  if (!days.length) {
-    return (
-      <div style={{ height: "180px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <span style={{ color: "#94a3b8", fontSize: "13px" }}>No data for this period</span>
-      </div>
-    );
-  }
-
-  const W = 1000;
-  const H = 140;
-  const PAD = { top: 8, right: 12, bottom: 20, left: 44 };
-  const iw = W - PAD.left - PAD.right;
-  const ih = H - PAD.top - PAD.bottom;
-
-  const revenues = days.map((d) => d.revenue);
-  const compareRevenues = compare ? compare.map((d) => d.revenue) : [0];
-  const ticks = niceTicks(Math.max(...revenues, ...compareRevenues));
-  const min = 0;
-  const max = ticks[ticks.length - 1];
-  const span = max - min || 1;
-
-  const x = (i) => PAD.left + (days.length === 1 ? iw / 2 : (i / (days.length - 1)) * iw);
-  const y = (v) => PAD.top + ih - ((v - min) / span) * ih;
-  const zeroY = y(0);
-
-  const fmtAxis = (v) =>
-    new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(v);
-
-  const pts = days.map((d, i) => [x(i), y(d.revenue)]);
-
-  // Smooth cubic bezier pad
-  const smoothPath = (points) =>
-    points.reduce((acc, [px, py], i) => {
-      if (i === 0) return `M ${px},${py}`;
-      const [prevX, prevY] = points[i - 1];
-      const cx = (prevX + px) / 2;
-      return `${acc} C ${cx},${prevY} ${cx},${py} ${px},${py}`;
-    }, "");
-
-  const linePath = smoothPath(pts);
-  const comparePath = compare ? smoothPath(compare.map((d, i) => [x(i), y(d.revenue)])) : null;
-
-  const areaPath = `${linePath} L ${pts[pts.length - 1][0]},${zeroY} L ${pts[0][0]},${zeroY} Z`;
-
-  const dateLabel = (label) =>
-    isHourly
-      ? label
-      : new Date(`${label}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-
-  const handleMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const relX = ((e.clientX - rect.left) / rect.width) * W;
-    let nearest = 0;
-    let best = Infinity;
-    pts.forEach(([px], i) => {
-      const dist = Math.abs(px - relX);
-      if (dist < best) {
-        best = dist;
-        nearest = i;
-      }
-    });
-    setHover(nearest);
-  };
-
-  const labelStep = isHourly ? 3 : Math.max(1, Math.ceil(days.length / 10));
-
-  // Gloeiend bolletje op het huidige uur (winkeltijd) — alleen op de live Today-grafiek
-  const nowHour = live && isHourly
-    ? parseInt(new Date().toLocaleString("en-GB", { timeZone: "Europe/Brussels", hour: "2-digit", hourCycle: "h23" }), 10)
-    : null;
-  const nowPt = nowHour != null && nowHour >= 0 && nowHour < pts.length ? pts[nowHour] : null;
-
-  return (
-    <div style={{ position: "relative" }}>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        style={{ width: "100%", height: "auto", display: "block", cursor: "crosshair" }}
-        onMouseMove={handleMove}
-        onMouseLeave={() => setHover(null)}
-      >
-        <defs>
-          <linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.08" />
-            <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-
-        {/* y-as: gridlijnen + eurobedragen */}
-        {ticks.map((t) => (
-          <g key={t}>
-            <line
-              x1={PAD.left}
-              x2={W - PAD.right}
-              y1={y(t)}
-              y2={y(t)}
-              stroke={t === 0 ? "#e2e6ec" : "#f1f3f6"}
-              strokeWidth="1"
-            />
-            <text x={PAD.left - 7} y={y(t) + 3} textAnchor="end" fontSize="8.5" fill="#a4adbd" fontFamily="inherit">
-              {fmtAxis(t)}
-            </text>
-          </g>
-        ))}
-
-        {/* gisteren: lichte onderbroken lijn achter de volle lijn */}
-        {comparePath && (
-          <path d={comparePath} fill="none" stroke="#3b82f6" strokeWidth="1.1" strokeLinecap="round" strokeDasharray="4,4" opacity="0.32" />
-        )}
-
-        {/* area + lijn */}
-        <path d={areaPath} fill="url(#revenueFill)" />
-        <path d={linePath} fill="none" stroke="#3b82f6" strokeWidth="1.2" strokeLinecap="round" />
-
-        {/* live: gloeiend bolletje op het huidige uur */}
-        {nowPt && (
-          <g>
-            <circle cx={nowPt[0]} cy={nowPt[1]} r="6" fill="#3b82f6" opacity="0.25">
-              <animate attributeName="r" values="4;10;4" dur="2s" repeatCount="indefinite" />
-              <animate attributeName="opacity" values="0.35;0.05;0.35" dur="2s" repeatCount="indefinite" />
-            </circle>
-            <circle cx={nowPt[0]} cy={nowPt[1]} r="3" fill="#3b82f6" stroke="#ffffff" strokeWidth="1.3" />
-          </g>
-        )}
-
-        {/* hover indicator */}
-        {hover != null && (
-          <g>
-            <line x1={pts[hover][0]} x2={pts[hover][0]} y1={PAD.top} y2={PAD.top + ih} stroke="#cbd5e1" strokeWidth="1" strokeDasharray="3,3" />
-            <circle cx={pts[hover][0]} cy={pts[hover][1]} r="3" fill="#ffffff" stroke="#3b82f6" strokeWidth="1.2" />
-          </g>
-        )}
-
-        {/* x-as labels */}
-        {days.map((d, i) =>
-          i % labelStep === 0 ? (
-            <text key={d.label} x={x(i)} y={H - 6} textAnchor="middle" fontSize="8.5" fill="#a4adbd" fontFamily="inherit">
-              {dateLabel(d.label)}
-            </text>
-          ) : null
-        )}
-      </svg>
-
-      {/* tooltip */}
-      {hover != null && (
-        <div
-          style={{
-            position: "absolute",
-            left: `${(pts[hover][0] / W) * 100}%`,
-            top: "0px",
-            transform: `translateX(${pts[hover][0] > W * 0.75 ? "-105%" : "8px"})`,
-            background: "#0f172a",
-            color: "#ffffff",
-            borderRadius: "10px",
-            padding: "10px 12px",
-            fontSize: "12px",
-            lineHeight: 1.7,
-            pointerEvents: "none",
-            boxShadow: "0 8px 24px rgba(15,23,42,0.18)",
-            whiteSpace: "nowrap",
-            zIndex: 10,
-          }}
-        >
-          <div style={{ fontWeight: 700, marginBottom: "2px" }}>{dateLabel(days[hover].label)}</div>
-          <div>
-            Revenue: <b style={{ color: "#93c5fd" }}>{formatCurrency(days[hover].revenue)}</b>
-          </div>
-          {compare && compare[hover] && (
-            <div style={{ color: "#cbd5e1" }}>
-              Yesterday: {formatCurrency(compare[hover].revenue)}
-            </div>
-          )}
-          {days[hover].profit != null && (
-            <div style={{ color: "#cbd5e1" }}>
-              Profit:{" "}
-              <b style={{ color: days[hover].profit >= 0 ? "#4ade80" : "#f87171" }}>{formatCurrency(days[hover].profit)}</b>
-            </div>
-          )}
-          <div style={{ color: "#cbd5e1" }}>Orders: {days[hover].orders}</div>
-        </div>
-      )}
-    </div>
-  );
-}
