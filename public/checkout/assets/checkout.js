@@ -1982,9 +1982,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const RC = EAR ? { a: '#2C3A40', d: '#1F2A2F', f: '#F3F6F7', b: '#D9DDE1', g1: '#1F2A2F', g3: '#3D4D54' } : HEMO ? { a: '#3440CF', d: '#2833B0', f: '#EEF1FF', b: '#D3DAFB', g1: '#15174A', g3: '#4A55E0' } : SKP ? { a: '#1F6F5F', d: '#185A4D', f: '#E3F1EC', b: '#CFE5DE', g1: '#0E2B25', g3: '#2F8573' } : GLU ? { a: '#6B1A26', d: '#4C0F1A', f: '#FBEFEC', b: '#EBD3D0', g1: '#2E070E', g3: '#8E2A38' } : PRODUCT_KEY === 'cayenne' ? { a: '#8E1B20', d: '#6E1418', f: '#FDEEEE', b: '#F3D3D4', g1: '#3A0507', g3: '#B3262B' } : { a: '#2F5A45', d: '#244C3A', f: '#EEF5F1', b: '#DCE9E1', g1: '#1F4534', g3: '#4C8A6B' };
       // Cayenne: eigen voorwaardentekst (aangeleverd 18 nov 2026)
       if (EAR) $$('.sub-terms').forEach(el => {
-        // Ear Care heeft geen apart Refill-regeltje in het overzicht: bedrag + frequentie staan hier, bij de toestemming.
+        // Eigen voorwaardentekst Niels; bewerkbaar via /earcare-checkout/editor (overschrijft dit via content.json)
         el.innerHTML = 'By clicking “' + PAY_LABEL + '”, you agree to our <a href="/checkout/terms#refill" target="_blank" rel="noopener">terms of service</a> '
-          + 'including arbitration agreement and class action waiver. You agree to charges of <span class="js-renewal-amt"></span> every <span class="js-cycle-days"></span> days until canceled. '
+          + 'including arbitration agreement and class action waiver. You agree to charges at the listed price and frequency until canceled. '
           + 'Cancel anytime by emailing hello@justjennybeauty.com';
       });
       else if (PRODUCT_KEY === 'cayenne' || HEMO || SKP || GLU) $$('.sub-terms').forEach(el => {
