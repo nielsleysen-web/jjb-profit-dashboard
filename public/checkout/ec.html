@@ -122,6 +122,13 @@ section{margin-top:18px}
 .ec-foot nav{margin-top:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px}
 .ec-foot a{color:#2C3A40}
 .ap-banner{margin-top:14px}
+.ec-head img{height:auto!important;width:150px;max-width:44vw}
+.pm-method.selected>.pm-head{box-shadow:none!important}
+.js-summary-slot .prod-save{display:none!important}
+.row{flex-direction:row!important;gap:10px!important}
+.row-3{flex-wrap:wrap}.row-3>.fld{flex:1 1 calc(50% - 5px)}
+@media (min-width:641px){.row-3>.fld{flex:1 1 0}}
+@media (max-width:640px){.row-3>#state-select-wrap,.row-3>#state-text-wrap{flex-basis:100%;margin-top:0}}
 /* stap-wissel */
 body.ec[data-step="1"] .ec-s2{display:none!important}
 body.ec[data-step="2"] .ec-s1{display:none!important}
@@ -403,7 +410,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
   </div>
 </template>
 
-<script src="/checkout/assets/checkout.js?v=86"></script>
+<script src="/checkout/assets/checkout.js?v=87"></script>
 <script>
 /* Stappen + aanbiedingen (bovenop checkout.js) */
 (function () {
