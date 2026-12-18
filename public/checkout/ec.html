@@ -372,7 +372,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
         <div id="pay-error" class="pay-error" role="alert" hidden></div>
         <button type="submit" id="pay-btn" class="pay-btn"><span id="pay-btn-text">Complete order</span><span id="pay-spinner" class="spinner" hidden></span><span class="pb-sub">RISK FREE · 90 DAYS MONEY-BACK GUARANTEE</span></button>
         <div class="ec-lock"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#111" d="M6 10V7a6 6 0 0 1 12 0v3h1.500A1.500 1.500 0 0 1 21 11.500v9A1.500 1.500 0 0 1 19.500 22h-15A1.500 1.500 0 0 1 3 20.500v-9A1.500 1.500 0 0 1 4.500 10zm2.500 0h7V7a3.500 3.500 0 0 0-7 0z"/></svg>Your information is secure and encrypted</div>
-        <p class="sub-terms legal"></p>
+        <p class="sub-terms legal" id="ec-terms"></p>
         <div class="ec-x"><div class="ed-img ec-zone" id="ec-z4"></div><div class="ec-txt" id="ec-t4"></div></div>
 
         <div class="ec-why">
@@ -429,13 +429,13 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
   <div class="discount-row" hidden><div class="fld fld-discount"><input type="text" class="js-discount-input" placeholder=" " autocomplete="off"><label>Discount code</label></div><button type="button" class="apply-btn js-apply">Apply</button></div>
   <div class="discount-msg js-discount-msg" hidden></div>
   <div class="totals">
-    <div class="t-row"><span>Original price</span><span class="js-compare" style="text-decoration:line-through;color:#8C949A"></span></div>
-    <div class="t-row ec-save"><span>You Save</span><span class="js-ec-save"></span></div>
+    <div class="t-row"><span id="ec-l-msrp">Original price</span><span class="js-compare" style="text-decoration:line-through;color:#8C949A"></span></div>
+    <div class="t-row ec-save"><span id="ec-l-save">You Save</span><span class="js-ec-save"></span></div>
     <div class="t-row" hidden><span>Subtotal</span><span class="js-subtotal"></span></div>
     <div class="t-row js-discount-line" hidden><span class="js-discount-label">Discount</span><span class="js-discount-amt"></span></div>
-    <div class="t-row"><span>Shipping</span><span class="ec-free">FREE</span><span class="js-shipping" hidden></span></div>
-    <div class="t-row"><span>Refill</span><span>Every <span class="js-cycle-days">28</span> days · <span class="js-renewal-amt"></span></span></div>
-    <div class="t-row t-total"><span>Grand Total</span><span><span class="usd">USD</span><strong class="js-total"></strong></span></div>
+    <div class="t-row"><span id="ec-l-ship">Shipping</span><span class="ec-free" id="ec-l-free">FREE</span><span class="js-shipping" hidden></span></div>
+    <div class="t-row ec-refill-row"><span>Refill</span><span>Every <span class="js-cycle-days">28</span> days · <span class="js-renewal-amt"></span></span></div>
+    <div class="t-row t-total"><span id="ec-l-total">Grand Total</span><span><span class="usd">USD</span><strong class="js-total"></strong></span></div>
   </div>
 </template>
 
@@ -507,7 +507,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
   var BASE = 'https://shop.getjustjenny.com/earcare-checkout/';
   function clean(h) { var d = document.createElement('div'); d.innerHTML = String(h || ''); (function w(n) { [].slice.call(n.childNodes).forEach(function (c) { if (c.nodeType !== 1) return; w(c); var t = c.tagName; if (t !== 'B' && t !== 'I' && t !== 'BR' && t !== 'STRONG' && t !== 'EM') { while (c.firstChild) n.insertBefore(c.firstChild, c); n.removeChild(c); } else { while (c.attributes.length) c.removeAttribute(c.attributes[0].name); } }); })(d); return d.innerHTML; }
   function apply(c) {
-    (c.texts || []).forEach(function (t) { try { var el = document.querySelector(t.path); if (!el || el.closest('.js-summary-slot,.sub-terms,#pay-btn,.of-p,.js-of-sub')) return; if (t.html) el.innerHTML = clean(t.html); else el.innerText = t['new']; } catch (e) {} });
+    (c.texts || []).forEach(function (t) { try { var el = document.querySelector(t.path); if (!el || el.closest('.of-p,.js-of-sub,.prod-row,.ec-refill-row,.pm-group') || /(^|\s)js-/.test(el.className || '')) return; if (t.html) el.innerHTML = clean(t.html); else el.innerText = t['new']; if (el.id === 'ec-terms') el.innerHTML = el.innerHTML.replace(/terms of service/i, '<a href="/checkout/terms#refill" target="_blank" rel="noopener">$&</a>'); } catch (e) {} });
     var zs = document.querySelectorAll('.ed-img');
     (c.images || []).forEach(function (im) { var m = /^\.ed-img#(\d+)$/.exec(im.key || ''); var el = m && zs[parseInt(m[1], 10) - 1]; if (!el || (im.type || '').indexOf('video/') === 0) return; var src = /^(https?:|\/)/.test(im.src) ? im.src : BASE + im.src; el.innerHTML = '<img alt="" src="' + src.replace(/"/g, '') + '">'; el.classList.add('has-img'); });
   }
