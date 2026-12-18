@@ -138,9 +138,9 @@ export default function Dashboard() {
   // Live: bezoekers en checkout-kliks van vandaag (elke 60s)
   useEffect(() => {
     const load = () => {
-      const d = new Date().toISOString().slice(0, 10);
+      const d = brusselsDay(); // zelfde dag als de KPI-kaarten (winkeldag), anders lopen Live en de kaarten uit elkaar
       fetch(`/api/funnel-metrics?from=${d}&to=${d}`).then((r) => r.json()).then((r) => setFmToday(r && r.success !== false ? r : null)).catch(() => {});
-      fetch(`/api/checkout-visits`).then((r) => r.json()).then((r) => setCvToday(r && r.success ? r.rows || [] : null)).catch(() => {}); // zonder datum = vandaag (Miami-dag)
+      fetch(`/api/checkout-visits?from=${d}&to=${d}`).then((r) => r.json()).then((r) => setCvToday(r && r.success ? r.rows || [] : null)).catch(() => {});
     };
     load();
     const iv = setInterval(load, 60000);
@@ -569,9 +569,13 @@ function LineChart({ cur, cmp, labels, fmt, height = 230 }) {
   const n = Math.max(cur?.length || 0, cmp?.length || 0);
   if (!n) return <div ref={boxRef} style={{ height: `${height}px`, display: "flex", alignItems: "center", justifyContent: "center", color: C.ink3, fontSize: "13px" }}>No data for this period</div>;
   const vals = [...(cur || []), ...(cmp || [])].filter((v) => v != null && isFinite(v));
-  const minV = Math.min(0, ...vals);
-  const ticks = niceTicks(Math.max(...vals, 0) || 1);
-  const maxV = ticks[ticks.length - 1];
+  // As loopt ook onder €0 door als er negatieve waarden zijn (bv. refunds), met labels
+  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  const t0 = niceTicks(Math.max(hi - lo, 1));
+  const tStep = t0.length > 1 ? t0[1] - t0[0] : 1;
+  const ticks = [];
+  for (let v = Math.floor(lo / tStep) * tStep; v <= Math.max(tStep, Math.ceil(hi / tStep) * tStep) + tStep * 0.001; v += tStep) ticks.push(Math.round(v * 100) / 100);
+  const minV = ticks[0], maxV = ticks[ticks.length - 1];
   const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
   const x = (i) => PAD.l + (n > 1 ? (i * iw) / (n - 1) : iw / 2);
   const y = (v) => PAD.t + ih - ((v - minV) / (maxV - minV || 1)) * ih;
