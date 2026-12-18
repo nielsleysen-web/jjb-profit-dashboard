@@ -434,7 +434,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
     <div class="t-row" hidden><span>Subtotal</span><span class="js-subtotal"></span></div>
     <div class="t-row js-discount-line" hidden><span class="js-discount-label">Discount</span><span class="js-discount-amt"></span></div>
     <div class="t-row"><span id="ec-l-ship">Shipping</span><span class="ec-free" id="ec-l-free">FREE</span><span class="js-shipping" hidden></span></div>
-    <div class="t-row ec-refill-row"><span>Refill</span><span>Every <span class="js-cycle-days">28</span> days · <span class="js-renewal-amt"></span></span></div>
+    <div class="t-row ec-refill-row"><span id="ec-l-refill">Refill</span><span id="ec-refill-amt">Every <span class="js-cycle-days">28</span> days · <span class="js-renewal-amt"></span></span></div>
     <div class="t-row t-total"><span id="ec-l-total">Grand Total</span><span><span class="usd">USD</span><strong class="js-total"></strong></span></div>
   </div>
 </template>
@@ -507,7 +507,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
   var BASE = 'https://shop.getjustjenny.com/earcare-checkout/';
   function clean(h) { var d = document.createElement('div'); d.innerHTML = String(h || ''); (function w(n) { [].slice.call(n.childNodes).forEach(function (c) { if (c.nodeType !== 1) return; w(c); var t = c.tagName; if (t !== 'B' && t !== 'I' && t !== 'BR' && t !== 'STRONG' && t !== 'EM') { while (c.firstChild) n.insertBefore(c.firstChild, c); n.removeChild(c); } else { while (c.attributes.length) c.removeAttribute(c.attributes[0].name); } }); })(d); return d.innerHTML; }
   function apply(c) {
-    (c.texts || []).forEach(function (t) { try { var el = document.querySelector(t.path); if (!el || el.closest('.of-p,.js-of-sub,.ec-refill-row,.cc-fld,.qty-badge') || /(^|\s)js-/.test(el.className || '')) return; if (t.html) el.innerHTML = clean(t.html); else el.innerText = t['new']; if (el.id === 'ec-terms') el.innerHTML = el.innerHTML.replace(/terms of service/i, '<a href="/checkout/terms#refill" target="_blank" rel="noopener">$&</a>'); } catch (e) {} });
+    (c.texts || []).forEach(function (t) { try { var el = document.querySelector(t.path); if (!el || el.closest('.of-p,.js-of-sub,#ec-refill-amt,.cc-fld,.qty-badge') || /(^|\s)js-/.test(el.className || '')) return; if (t.html) el.innerHTML = clean(t.html); else el.innerText = t['new']; if (el.id === 'ec-terms') el.innerHTML = el.innerHTML.replace(/terms of service/i, '<a href="/checkout/terms#refill" target="_blank" rel="noopener">$&</a>'); } catch (e) {} });
     var zs = document.querySelectorAll('.ed-img'), ms = document.querySelectorAll('.ed-more');
     (c.images || []).forEach(function (im) { var m = /^\.ed-(img|more)#(\d+)$/.exec(im.key || ''); var el = m && (m[1] === 'img' ? zs : ms)[parseInt(m[2], 10) - 1]; if (!el || (im.type || '').indexOf('video/') === 0) return; var src = /^(https?:|\/)/.test(im.src) ? im.src : BASE + im.src; el.innerHTML = '<img alt="" src="' + src.replace(/"/g, '') + '">'; el.classList.add('has-img'); });
   }
