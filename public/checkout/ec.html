@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Checkout — Ear Care Drops — Just Jenny</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/checkout/assets/checkout.css?v=24">
+<script src="https://js.stripe.com/v3/"></script>
+<style>
+/* Ear Care Drops — checkout in 2 stappen (1 Shipping → 2 Complete order). Zelfde checkout.js, eigen opmaak. */
+:root{--accent:#2C3A40;--accent-dark:#1F2A2F;--selected-fill:#F3F6F7;--jj-brand:#2C3A40;--slate:#2C3A40;--pink1:#E5547C;--pink2:#BF2F59;--font:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--radius:10px;--green:#12A150}
+html,body{height:auto}
+body,body.ec{background:#fff!important;font-family:var(--font);color:var(--slate)}
+.ec-hide{display:none!important}
+/* bovenbalk */
+.ec-sale{background:linear-gradient(90deg,#0F3B22 0%,#3A2A1E 45%,#9C1C1C 100%);color:#fff;text-align:center;padding:9px 12px;font-size:13px;font-weight:700;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+.ec-sale .t1{background:#FFA3A6;color:#4A0E10;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:800;letter-spacing:.06em}
+.ec-sale .t2{border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.14);border-radius:4px;padding:2px 8px;font-size:13px;font-weight:800}
+.ec-sale small{font-weight:400;font-size:11.5px;opacity:.9}
+.ec-head{max-width:640px;margin:0 auto;padding:18px 20px;display:flex;justify-content:space-between;align-items:center}
+.ec-head img{height:26px;display:block}
+.ec-head .sec{display:flex;align-items:center;gap:7px;font-weight:800;font-size:13px;letter-spacing:.02em;color:#111}
+.ec-head .sec svg{width:15px;height:15px}
+/* stappen */
+.ec-steps{display:flex;background:#F4F5F7;border-top:1px solid #E7E9EC}
+.ec-steps .st{flex:1;display:flex;align-items:center;gap:10px;height:50px;font-weight:800;font-size:14px;letter-spacing:.03em;color:#B7BBC0;position:relative}
+.ec-steps .st i{font-style:normal;width:22px;height:22px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none}
+.ec-steps .s1{justify-content:flex-end;padding-right:26px}
+.ec-steps .s2{justify-content:flex-start;padding-left:34px}
+.ec-steps .st.on{background:var(--slate);color:#fff}
+.ec-steps .s1.on:after{content:"";position:absolute;right:-18px;top:0;border-left:18px solid var(--slate);border-top:25px solid transparent;border-bottom:25px solid transparent;z-index:1}
+.ec-steps .s2.on:before{content:"";position:absolute;left:0;top:0;border-left:18px solid #F4F5F7;border-top:25px solid transparent;border-bottom:25px solid transparent}
+.ec-steps .s1{cursor:pointer}
+#jj-timer.jj-timer{background:#EEF1F8;color:#2C3A40;border:0;border-radius:0;margin:0;padding:12px 16px;font-size:13.5px;font-weight:500;display:block;text-align:center}
+#jj-timer.jj-timer svg{display:none}
+#jj-timer.jj-timer b{font-weight:800}
+/* kolom */
+.wrap{display:block!important;min-height:0!important;max-width:none!important}
+.form-col{max-width:500px!important;margin:0 auto!important;padding:14px 20px 30px!important;justify-self:auto!important;width:auto!important}
+.summary-col,.summary-mobile,.mobile-checkout-footer{display:none!important}
+section{margin-top:18px}
+.ec h2{font-size:14.5px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;margin:0 0 10px;color:#111}
+/* aanbiedingen */
+.offer-list{display:flex;flex-direction:column;gap:9px}
+.offer{position:relative;display:flex;align-items:center;gap:12px;border:1.5px solid #D9DDE1;border-radius:10px;padding:10px 12px;background:#fff;cursor:pointer}
+.offer input{position:absolute;opacity:0;pointer-events:none}
+.offer.selected{border-color:var(--slate);box-shadow:0 0 0 1px var(--slate);background:#F3F6F7}
+.of-radio{width:18px;height:18px;border-radius:50%;border:1.5px solid #B9BFC4;flex:none;position:relative;background:#fff}
+.offer.selected .of-radio{border-color:var(--slate)}
+.offer.selected .of-radio:after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--slate)}
+.of-img{width:52px;height:52px;border-radius:8px;object-fit:cover;flex:none;border:1px solid #E3E6E9}
+.of-t{flex:1;min-width:0}
+.of-t b{display:block;font-size:14.5px;font-weight:700;color:#111}
+.of-t span{display:block;font-size:12px;color:#5E676D;margin-top:2px}
+.of-p{text-align:right;white-space:nowrap}
+.of-p s{display:block;font-size:12px;color:#8C949A}
+.of-p b{font-size:16px;font-weight:800;color:#111}
+.of-badge{position:absolute;top:-9px;right:12px;background:linear-gradient(100deg,var(--pink1),var(--pink2));color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;border-radius:20px;padding:3px 9px}
+.of-save{display:inline-block!important;color:var(--green)!important;font-weight:700}
+/* fast shipping */
+.ec-fast{display:flex;align-items:center;gap:12px;border:1.5px solid var(--slate);border-radius:8px;padding:9px 12px;margin-top:16px}
+.ec-fast .ck{width:26px;height:26px;border-radius:50%;background:var(--slate);display:grid;place-items:center;flex:none}
+.ec-fast b{display:block;font-size:16px;font-weight:800;letter-spacing:.01em}
+.ec-fast span{font-size:11.5px;color:#6B7379}
+/* velden */
+.fld{margin-top:10px}
+.fld input,.fld select{height:50px;border-radius:9px;border-color:#D5D9DD;font-family:var(--font);font-size:16px!important}
+.fld label{font-family:var(--font);font-size:13px;color:#9AA1A7}
+.row{gap:10px}
+.fld-search .search-ic,.help-btn{display:none}
+.ec-ship{display:flex;justify-content:center;align-items:center;gap:8px;background:#EEF2F5;border-radius:8px;padding:11px;margin-top:16px;font-size:13px}
+.ec-ship b{font-weight:700}
+/* knoppen */
+.ec-btn,.pay-btn,body.pay-dark .pay-btn{width:100%;border:0;border-radius:10px;background:linear-gradient(100deg,var(--pink1),var(--pink2))!important;color:#fff;font-family:var(--font);font-weight:800;font-size:16px;letter-spacing:.03em;text-transform:uppercase;cursor:pointer;margin-top:16px}
+.ec-btn{height:58px;display:flex;align-items:center;justify-content:center;gap:10px}
+.pay-btn{height:auto;min-height:66px;padding:12px 10px;flex-wrap:wrap;gap:2px 10px}
+.pay-btn .pb-sub{flex-basis:100%;font-size:10.5px;font-weight:500;letter-spacing:.1em;opacity:.92}
+.pay-btn #pay-btn-text{font-size:18px}
+.ec-btn:hover,.pay-btn:hover{filter:brightness(.95)}
+.ec-lock{display:flex;justify-content:center;align-items:center;gap:7px;font-size:12px;margin-top:10px;color:#111}
+.ec-lock svg{width:13px;height:13px}
+.ec-help{background:#F4F5F7;border:1px solid #E7E9EC;border-radius:10px;text-align:center;padding:16px 12px;margin-top:16px}
+.ec-help b{display:block;font-size:15px;font-weight:700}
+.ec-help p{font-size:12.5px;color:#4C555B;margin:5px 0 10px}
+.ec-help a{color:#111;font-weight:600;font-size:13px}
+/* stap 2 */
+.pm-group{border-radius:10px;border-color:#D9DDE1;overflow:hidden}
+.pm-method.selected>.pm-head{background:#fff}
+.pm-head{font-family:var(--font)}
+.pm-cc-body{background:#fff;border-top:1px solid #E3E6E9;padding:12px}
+.pm-more{display:none}
+.cc-fld{height:50px;border-radius:9px;border-color:#D5D9DD}
+.cc-ic{display:none}
+.pm-cc-body .bill-check{margin:14px -12px -12px;padding:13px 14px;background:#F2F4F4;border-top:1px solid #E3E6E9;font-size:13px}
+#billing-fields{margin-top:22px}
+.ec-sum-h{text-align:center;font-size:15px;font-weight:800;letter-spacing:.06em;margin:22px 0 12px;color:var(--slate)}
+.prod-row{align-items:center;padding-bottom:14px;border-bottom:1px solid #E3E6E9}
+.prod-thumb img{width:74px;height:74px;border-radius:6px}
+.qty-badge{background:#8C949A;top:-7px;right:-7px}
+.prod-name{font-size:14.5px;font-weight:700;color:var(--slate)}
+.prod-variant{font-size:12.5px}
+.prod-price .compare{font-size:13px}
+.prod-price .actual{font-size:15px;font-weight:800}
+.totals{margin-top:0}
+.t-row{margin:0;padding:13px 0;border-bottom:1px solid #E3E6E9;font-size:14px}
+.t-row.ec-save{color:var(--green);font-weight:700}
+.t-row .ec-free{color:var(--green);font-weight:800}
+.t-row.t-total{font-weight:800;font-size:15px}
+.t-row.t-total .usd{font-size:11px;font-weight:600;color:#8C949A;margin-right:4px}
+.sub-terms,.sub-terms.legal{text-align:left;font-size:12px;color:#7B8389;margin:10px 0 0;line-height:1.55}
+.sub-terms a,.sub-terms.legal a{color:#2C3A40}
+.ec-why h3{text-align:center;font-size:24px;font-weight:700;margin:26px 0 12px;color:var(--slate)}
+.ec-why ul{list-style:none}
+.ec-why li{display:flex;gap:16px;align-items:flex-start;padding:16px 0;border-top:1px solid #E3E6E9}
+.ec-why svg{width:46px;height:46px;flex:none;color:var(--slate)}
+.ec-why b{display:block;font-size:16px;font-weight:700;margin-bottom:5px;color:var(--slate)}
+.ec-why span{font-size:13px;line-height:1.6;color:#7B8389}
+.ec-foot{text-align:center;font-size:12px;color:#7B8389;padding:8px 20px 40px}
+.ec-foot nav{margin-top:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px}
+.ec-foot a{color:#2C3A40}
+.ap-banner{margin-top:14px}
+/* stap-wissel */
+body.ec[data-step="1"] .ec-s2{display:none!important}
+body.ec[data-step="2"] .ec-s1{display:none!important}
+@media (max-width:640px){
+  .ec-sale{font-size:12px;padding:8px 10px}.ec-sale small{display:none}
+  .ec-head{padding:14px 16px}.ec-head img{height:22px}.ec-head .sec{font-size:12px}
+  .ec-steps .st{font-size:12px;height:46px;gap:8px}.ec-steps .s1{padding-right:20px}.ec-steps .s2{padding-left:30px}
+  .ec-steps .s1.on:after,.ec-steps .s2.on:before{border-top-width:23px;border-bottom-width:23px}
+  .form-col{padding:12px 16px 26px!important}
+  .of-t b{font-size:13.5px}.of-img{width:46px;height:46px}
+  .ec-why h3{font-size:22px}
+}
+</style>
+<!-- Meta Pixel wordt geladen door checkout.js -->
+<script type="text/javascript">(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window, document, "clarity", "script", "ukbt3fboo0");</script>
+</head>
+<body class="ec" data-step="1">
+
+<div class="ec-sale"><span class="t1">CHRISTMAS SALE</span><span class="t2">50% OFF</span><span>Give More. Save More.</span><small>Holiday savings are here for a limited time.</small></div>
+<header class="ec-head">
+  <img src="https://cdn.shopify.com/s/files/1/0901/0606/9258/files/Layer_1.png?v=1749455114" alt="Just Jenny">
+  <div class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#111" d="M6 10V7a6 6 0 0 1 12 0v3h1.500A1.500 1.500 0 0 1 21 11.500v9A1.500 1.500 0 0 1 19.500 22h-15A1.500 1.500 0 0 1 3 20.500v-9A1.500 1.500 0 0 1 4.500 10zm2.500 0h7V7a3.500 3.500 0 0 0-7 0z"/></svg>SECURE CHECKOUT</div>
+</header>
+<div class="ec-steps">
+  <div class="st s1 on" id="ec-st1"><i>1</i>SHIPPING</div>
+  <div class="st s2" id="ec-st2"><i>2</i>COMPLETE ORDER</div>
+</div>
+<div class="jj-timer" id="jj-timer">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+  <span id="jj-timer-text">Due to high demand, your order is reserved for: <b id="jj-timer-clock">7:00</b> minutes</span>
+</div>
+
+<!-- nodig voor checkout.js, niet zichtbaar in dit ontwerp -->
+<details class="summary-mobile"><summary><span class="sm-label">Order summary</span><span class="sm-total js-total"></span></summary><div class="summary-body"></div></details>
+
+<div class="wrap">
+  <main class="form-col">
+
+    <div id="already-purchased" class="ap-banner" hidden>
+      <strong>✓ Your order has already been placed.</strong>
+      <a id="ap-view" href="/checkout/thanks">View confirmation</a>
+      <span class="ap-sep">·</span>
+      <a href="#" id="ap-new">Place another order</a>
+    </div>
+
+    <form id="checkout-form" novalidate>
+
+      <!-- ================= STAP 1: SHIPPING ================= -->
+      <div class="ec-s1">
+
+        <section class="offers" id="offers" style="margin-top:6px">
+          <h2>Choose your offer</h2>
+          <div class="offer-list" role="radiogroup">
+            <label class="offer" data-k="5"><input type="radio" name="offer" value="5"><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-pack.webp" alt=""><span class="of-t"><b>5x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
+            <label class="offer selected" data-k="3"><input type="radio" name="offer" value="3" checked><span class="of-badge">BEST SELLER</span><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-pack.webp" alt=""><span class="of-t"><b>3x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
+            <label class="offer" data-k="2"><input type="radio" name="offer" value="2"><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-pack.webp" alt=""><span class="of-t"><b>2x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
+            <label class="offer" data-k="1"><input type="radio" name="offer" value="1"><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-pack.webp" alt=""><span class="of-t"><b>1x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b></span></label>
+          </div>
+        </section>
+
+        <div class="ec-fast"><span class="ck"><svg width="12" height="10" viewBox="0 0 11 9"><path d="M1 4.5L4 7.5L10 1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><b>FAST SHIPPING</b><span>Ships in 1–2 business days</span></div></div>
+
+        <section>
+          <h2>1. Where should we ship?</h2>
+          <div class="row row-2">
+            <div class="fld" style="margin-top:0">
+              <input id="first-name" name="first-name" type="text" placeholder=" " autocomplete="given-name">
+              <label for="first-name">First Name</label>
+            </div>
+            <div class="fld" style="margin-top:0">
+              <input id="last-name" name="last-name" type="text" placeholder=" " autocomplete="family-name" required>
+              <label for="last-name">Last Name</label>
+            </div>
+          </div>
+          <div class="fld fld-search">
+            <input id="address" name="address" type="text" placeholder=" " autocomplete="address-line1" required>
+            <label for="address">Shipping Address (Incl. Apt, Ste, etc.)</label>
+            <div class="addr-suggest" id="addr-suggest" hidden>
+              <div class="as-head"><span>Suggestions</span><button type="button" class="as-close" id="as-close" aria-label="Close">&times;</button></div>
+              <div id="as-list"></div>
+            </div>
+          </div>
+          <div class="fld ec-hide">
+            <input id="address2" name="address2" type="text" placeholder=" " autocomplete="address-line2">
+            <label for="address2">Apartment, suite, etc. (optional)</label>
+          </div>
+          <div class="row row-3">
+            <div class="fld">
+              <input id="zip" name="zip" type="text" maxlength="10" placeholder=" " autocomplete="postal-code" required>
+              <label for="zip" id="zip-label">Zip Code</label>
+            </div>
+            <div class="fld">
+              <input id="city" name="city" type="text" placeholder=" " autocomplete="address-level2" required>
+              <label for="city">City</label>
+            </div>
+            <div class="fld fld-select" id="state-select-wrap">
+              <select id="state" name="state" autocomplete="address-level1" required></select>
+              <label for="state" id="state-label">State</label>
+              <svg class="caret" width="12" height="8" viewBox="0 0 12 8"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+            </div>
+            <div class="fld" id="state-text-wrap" hidden>
+              <input id="state-free" name="state-free" type="text" placeholder=" " autocomplete="address-level1">
+              <label for="state-free" id="state-free-label">State / Province</label>
+            </div>
+          </div>
+          <div class="fld fld-select">
+            <select id="country" name="country" autocomplete="country"></select>
+            <label for="country">Country</label>
+            <svg class="caret" width="12" height="8" viewBox="0 0 12 8"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          </div>
+          <div class="fld fld-help">
+            <input id="email" name="email" type="email" placeholder=" " autocomplete="email" required>
+            <label for="email">Email: (For Receipt)</label>
+            <button type="button" class="help-btn" id="email-help" aria-label="Why we need your email" aria-expanded="false"></button>
+            <div class="help-tip" id="email-tip" role="tooltip" hidden>We use it for your order confirmation and shipment tracking</div>
+          </div>
+          <div class="fld-msg" id="email-msg" style="margin:6px 0 0 2px" hidden>Enter a valid email address</div>
+          <div class="fld">
+            <input id="phone" name="phone" type="tel" placeholder=" " autocomplete="tel">
+            <label for="phone">Phone (for the courier)</label>
+          </div>
+        </section>
+
+        <div class="ec-ship"><svg width="13" height="11" viewBox="0 0 11 9"><path d="M1 4.5L4 7.5L10 1" fill="none" stroke="#12A150" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Free Shipping</span></div>
+
+        <div id="ec-err1" class="pay-error" role="alert" hidden></div>
+        <button type="button" class="ec-btn" id="ec-continue">CONTINUE <svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 6h13M9.500 1.500L14 6l-4.500 4.500" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="ec-lock">Your information is secure and encrypted <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#111" d="M6 10V7a6 6 0 0 1 12 0v3h1.500A1.500 1.500 0 0 1 21 11.500v9A1.500 1.500 0 0 1 19.500 22h-15A1.500 1.500 0 0 1 3 20.500v-9A1.500 1.500 0 0 1 4.500 10zm2.500 0h7V7a3.500 3.500 0 0 0-7 0z"/></svg></div>
+
+        <div class="ec-help">
+          <b>Need help with your order?</b>
+          <p>Email us. We're happy to help.</p>
+          <a href="mailto:hello@justjennybeauty.com">hello@justjennybeauty.com</a>
+        </div>
+      </div>
+
+      <!-- verzendmethode: altijd gratis (verborgen, checkout.js leest de keuze) -->
+      <section class="ec-hide">
+        <div class="ship-empty" id="ship-empty"></div>
+        <div class="ship-options" id="ship-options" hidden>
+          <label class="ship-opt selected"><input type="radio" name="ship" value="free" checked><span class="ship-date" data-ship-date="5,8"></span><span class="ship-price">FREE</span></label>
+        </div>
+      </section>
+      <section class="express-section ec-hide" id="express-section" hidden>
+        <div class="express-row"><div id="paypal-button-container"></div><div id="express-checkout-element"></div><div id="express-checkout-element-2"></div></div>
+        <div class="ece-preview" id="ece-preview" hidden></div>
+      </section>
+
+      <!-- ================= STAP 2: COMPLETE ORDER ================= -->
+      <div class="ec-s2">
+        <section style="margin-top:8px">
+          <h2>2. Enter your payment details</h2>
+          <div class="pm-group">
+
+            <div class="pm-method pm-cc selected" id="pm-cc">
+              <button type="button" class="pm-head" id="pm-cc-toggle" aria-pressed="true">
+                <span class="pm-radio"></span>
+                <span class="pm-name">Credit Card</span>
+                <span class="pm-brands" aria-hidden="true">
+                  <img src="/checkout/assets/cards/visa.svg" alt="Visa">
+                  <img src="/checkout/assets/cards/mastercard.svg" alt="Mastercard">
+                  <img src="/checkout/assets/cards/amex.svg" alt="American Express">
+                </span>
+              </button>
+              <div class="pm-cc-body" id="pm-cc-body">
+                <div class="cc-fld">
+                  <div class="cc-el" id="card-number"><span class="cc-ph">Card Number</span></div>
+                </div>
+                <div class="cc-row">
+                  <div class="cc-fld"><div class="cc-el" id="card-expiry"><span class="cc-ph">MM/YY</span></div></div>
+                  <div class="cc-fld"><div class="cc-el" id="card-cvc"><span class="cc-ph">CVV</span></div></div>
+                </div>
+                <div class="cc-fld ec-hide">
+                  <input id="card-name" type="text" placeholder="Name on card" autocomplete="cc-name">
+                </div>
+                <label class="bill-check">
+                  <input type="checkbox" id="bill-same" checked>
+                  <span class="checkmark"><svg width="11" height="9" viewBox="0 0 11 9"><path d="M1 4.5L4 7.5L10 1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                  Use shipping address as billing address
+                </label>
+                <div id="billing-fields" hidden>
+                  <div class="fld fld-select">
+                    <select id="bill-country" autocomplete="billing country"></select>
+                    <label for="bill-country">Country</label>
+                    <svg class="caret" width="12" height="8" viewBox="0 0 12 8"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+                  </div>
+                  <div class="fld"><input id="bill-address" type="text" placeholder=" " autocomplete="billing address-line1"><label for="bill-address">Billing address</label></div>
+                  <div class="row row-3">
+                    <div class="fld"><input id="bill-zip" type="text" placeholder=" " autocomplete="billing postal-code"><label for="bill-zip">ZIP / Postal code</label></div>
+                    <div class="fld"><input id="bill-city" type="text" placeholder=" " autocomplete="billing address-level2"><label for="bill-city">City</label></div>
+                    <div class="fld"><input id="bill-state" type="text" placeholder=" " autocomplete="billing address-level1"><label for="bill-state">State / Province</label></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pm-method pm-paypal" id="pm-paypal" hidden>
+              <button type="button" class="pm-head" id="pm-paypal-toggle" aria-pressed="false">
+                <span class="pm-radio"></span><span class="pm-name">PayPal</span>
+                <span class="pm-logo" aria-hidden="true"><i>Pay</i><em>Pal</em></span>
+              </button>
+              <div class="pm-paypal-body" id="pm-paypal-body" hidden>
+                <p class="pm-paypal-note">After clicking “Pay with PayPal”, you will be redirected to PayPal to complete your purchase securely.</p>
+                <div id="paypal-inline-container"></div>
+              </div>
+            </div>
+            <div id="paypal-gate-note" class="pp-gate-note" hidden></div>
+          </div>
+          <div class="ec-lock" style="margin-top:14px"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#111" d="M6 10V7a6 6 0 0 1 12 0v3h1.500A1.500 1.500 0 0 1 21 11.500v9A1.500 1.500 0 0 1 19.500 22h-15A1.500 1.500 0 0 1 3 20.500v-9A1.500 1.500 0 0 1 4.500 10zm2.500 0h7V7a3.500 3.500 0 0 0-7 0z"/></svg><b>Secured and Encrypted</b></div>
+        </section>
+
+        <div class="ec-sum-h">ORDER SUMMARY</div>
+        <div class="js-summary-slot"></div>
+
+        <p class="sub-terms legal"></p>
+        <div id="pay-error" class="pay-error" role="alert" hidden></div>
+        <button type="submit" id="pay-btn" class="pay-btn"><span id="pay-btn-text">Complete order</span><span id="pay-spinner" class="spinner" hidden></span><span class="pb-sub">RISK FREE · 90 DAYS MONEY-BACK GUARANTEE</span></button>
+        <div class="ec-lock"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#111" d="M6 10V7a6 6 0 0 1 12 0v3h1.500A1.500 1.500 0 0 1 21 11.500v9A1.500 1.500 0 0 1 19.500 22h-15A1.500 1.500 0 0 1 3 20.500v-9A1.500 1.500 0 0 1 4.500 10zm2.500 0h7V7a3.500 3.500 0 0 0-7 0z"/></svg>Your information is secure and encrypted</div>
+
+        <div class="ec-why">
+          <h3>Why Choose Ear Care Drops</h3>
+          <ul>
+            <li><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="14.500" stroke-width="1.2"/><text x="24" y="23" text-anchor="middle" font-size="10" font-weight="800" fill="currentColor" stroke="none" font-family="Arial">90</text><text x="24" y="31" text-anchor="middle" font-size="6" font-weight="800" fill="currentColor" stroke="none" font-family="Arial">DAYS</text></svg>
+              <div><b>90 Day Money-Back-Guarantee</b><span>Try Ear Care Drops risk-free for 90 days. If you’re unsatisfied for any reason, you’ll get a full refund at the price of the product.</span></div></li>
+            <li><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="21" width="30" height="22" rx="3"/><path d="M15 21v-6a9 9 0 0 1 18 0v6"/><circle cx="24" cy="30.500" r="2.200"/><path d="M24 32.700v4"/></svg>
+              <div><b>100% Secure Payment &amp; Privacy</b><span>Your payment and personal information are fully protected with bank-level encryption.</span></div></li>
+            <li><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13h23v20H5zM28 19h9l6 7v7H28z"/><circle cx="13" cy="35" r="4" fill="#fff"/><circle cx="35" cy="35" r="4" fill="#fff"/></svg>
+              <div><b>Fast, Free Shipping</b><span>Your order ships free in 1–2 business days. Every order ships with a tracking number, so you always know where it is.</span></div></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- nodig voor checkout.js, niet zichtbaar -->
+      <div class="mobile-checkout-footer">
+        <button type="button" class="add-discount" id="add-discount-btn"></button>
+        <div class="discount-row" id="form-discount" hidden><div class="fld fld-discount"><input type="text" class="js-discount-input" placeholder=" " autocomplete="off"><label>Discount code</label></div><button type="button" class="apply-btn js-apply">Apply</button></div>
+        <div class="discount-msg js-discount-msg" hidden></div>
+        <div class="mobile-total" id="mobile-total"><img class="js-thumb" src="" alt=""><span class="mt-items js-items"></span><span class="mt-price js-total"></span></div>
+      </div>
+
+    </form>
+  </main>
+</div>
+
+<footer class="ec-foot">
+  Just Jenny™ - Copyright 2026 - All Rights Reserved.
+  <nav>
+    <a href="https://www.getjustjenny.com/pages/contact" target="_blank" rel="noopener">Contact</a>
+    <a href="https://www.getjustjenny.com/policies/terms-of-service" target="_blank" rel="noopener">Terms of Service</a>
+    <a href="https://www.getjustjenny.com/policies/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>
+    <a href="https://www.getjustjenny.com/policies/refund-policy" target="_blank" rel="noopener">Refund Policy</a>
+    <a href="https://www.getjustjenny.com/policies/shipping-policy" target="_blank" rel="noopener">Shipping Policy</a>
+  </nav>
+</footer>
+
+<!-- Order summary -->
+<template id="summary-template">
+  <div class="prod-row">
+    <div class="prod-thumb"><img src="" alt="Ear Care Drops"><span class="qty-badge js-ec-qty">1</span></div>
+    <div class="prod-info">
+      <div class="prod-name">Ear Care Drops</div>
+      <div class="prod-variant js-pack-label"></div>
+      <div class="prod-save js-save" hidden></div>
+    </div>
+    <div class="prod-price">
+      <span class="compare js-compare"></span>
+      <span class="actual"><span class="js-price"></span><span class="permo"></span></span>
+    </div>
+  </div>
+  <div class="discount-row" hidden><div class="fld fld-discount"><input type="text" class="js-discount-input" placeholder=" " autocomplete="off"><label>Discount code</label></div><button type="button" class="apply-btn js-apply">Apply</button></div>
+  <div class="discount-msg js-discount-msg" hidden></div>
+  <div class="totals">
+    <div class="t-row"><span>MSRP</span><span class="js-compare" style="text-decoration:line-through;color:#8C949A"></span></div>
+    <div class="t-row ec-save"><span>You Save</span><span class="js-ec-save"></span></div>
+    <div class="t-row" hidden><span>Subtotal</span><span class="js-subtotal"></span></div>
+    <div class="t-row js-discount-line" hidden><span class="js-discount-label">Discount</span><span class="js-discount-amt"></span></div>
+    <div class="t-row"><span>Shipping</span><span class="ec-free">FREE</span><span class="js-shipping" hidden></span></div>
+    <div class="t-row t-total"><span>Grand Total</span><span><span class="usd">USD</span><strong class="js-total"></strong></span></div>
+  </div>
+</template>
+
+<script src="/checkout/assets/checkout.js?v=86"></script>
+<script>
+/* Stappen + aanbiedingen (bovenop checkout.js) */
+(function () {
+  var B = document.body, q = function (s) { return document.querySelector(s); }, qa = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+  function fillOffers() {
+    qa('.offer').forEach(function (o) {
+      var p = PACKS[o.dataset.k]; if (!p) return;
+      var n = parseInt(o.dataset.k, 10);
+      o.querySelector('.js-of-was').textContent = money(p.compare);
+      o.querySelector('.js-of-price').textContent = money(p.amount);
+      o.querySelector('.js-of-sub').innerHTML = (n > 1 ? 'Only ' + money(Math.round(p.amount / n)) + ' per bottle · ' : '') + '<span class="of-save">Save ' + money(p.save) + '</span>';
+    });
+  }
+  // extra regels in het overzicht na elke herberekening
+  var _ua = updateAmounts;
+  updateAmounts = function () {
+    _ua.apply(this, arguments);
+    try {
+      qa('.js-ec-save').forEach(function (el) { el.textContent = money(P.save); });
+      qa('.js-ec-qty').forEach(function (el) { el.textContent = pack; });
+    } catch (e) {}
+  };
+  function err(msg) { var b = q('#ec-err1'); b.textContent = msg || ''; b.hidden = !msg; }
+  function validStep1() {
+    var ok = true, first = null;
+    function mark(el, bad) { el.classList.toggle('invalid', bad); if (bad) { ok = false; first = first || el; } }
+    var country = q('#country').value;
+    mark(q('#last-name'), !q('#last-name').value.trim());
+    mark(q('#address'), !q('#address').value.trim());
+    mark(q('#zip'), !zipLooksValid(q('#zip').value, country));
+    mark(q('#city'), !q('#city').value.trim());
+    if (REGION_REQUIRED.has(country)) mark(regionUsesSelect(country) ? q('#state') : q('#state-free'), !regionValue(country));
+    var em = q('#email'); em.value = em.value.trim();
+    var badEmail = !/^\S+@\S+\.\S+$/.test(em.value);
+    mark(em, badEmail); q('#email-msg').hidden = !badEmail;
+    if (!ok) { err('Please check the highlighted fields.'); if (first) first.focus(); return false; }
+    err(''); return true;
+  }
+  function go(n) {
+    B.dataset.step = String(n);
+    q('#ec-st1').classList.toggle('on', n === 1); q('#ec-st2').classList.toggle('on', n === 2);
+    window.scrollTo(0, 0);
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    fillOffers(); setTimeout(fillOffers, 1500);
+    q('#ec-continue').addEventListener('click', function () {
+      if (!validStep1()) return;
+      var cn = q('#card-name'); // geen apart naamveld: naam van de verzending
+      cn.value = (q('#first-name').value.trim() + ' ' + q('#last-name').value.trim()).trim();
+      try { shipGate(); } catch (e) {}
+      try { sendStartedCheckout(); } catch (e) {}
+      go(2);
+    });
+    q('#ec-st1').addEventListener('click', function () { go(1); });
+    // Enter in stap 1 = Continue (niet meteen afrekenen)
+    q('#checkout-form').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && B.dataset.step === '1' && e.target.tagName === 'INPUT') { e.preventDefault(); q('#ec-continue').click(); }
+    });
+  });
+})();
+</script>
+</body>
+</html>

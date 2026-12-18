@@ -28,7 +28,8 @@ const CONFIG = {
    checkout.getjustjenny.com/lubrisense  (of /checkout?p=lubrisense) → LubriSense met een eigen membership.
    Bedragen moeten gelijk zijn aan PRODUCTS in lib/checkout.js. */
 const _pq = (new URLSearchParams(location.search).get('p') || '').toLowerCase();
-const PRODUCT_KEY = (/glutathione/i.test(location.pathname) || _pq === 'glutathione') ? 'glutathione' // Glutathione Strips (Engels, lokale munt, refill elke 28 dagen)
+const PRODUCT_KEY = (/earcare/i.test(location.pathname) || _pq === 'earcare') ? 'earcare' // Ear Care Drops (Engels, USD/GBP, eenmalig, checkout in 2 stappen: ec.html)
+  : (/glutathione/i.test(location.pathname) || _pq === 'glutathione') ? 'glutathione' // Glutathione Strips (Engels, lokale munt, refill elke 28 dagen)
   : (/smoothpatches/i.test(location.pathname) || _pq === 'smoothpatches') ? 'smoothpatches' // MicroNeedle Skin Patches (Engels, USD, refill elke 28 dagen)
   : (/hemorrhoids-b/i.test(location.pathname) || _pq === 'hemorrhoidsb') ? 'hemorrhoidsb' // Hemorrhoids offer B (A/B-test: Buy 1 / B1G1 / B2G2)
   : (/hemorrhoids/i.test(location.pathname) || _pq === 'hemorrhoids') ? 'hemorrhoids' // Diosmin + Hesperidin Hemorrhoids Capsules (Engels, USD, refill elke 28 dagen)
@@ -44,20 +45,21 @@ const PRODUCT_KEY = (/glutathione/i.test(location.pathname) || _pq === 'glutathi
 const HEMO = PRODUCT_KEY === 'hemorrhoids' || PRODUCT_KEY === 'hemorrhoidsb'; // Hemorrhoids, offer A of B
 const SKP = PRODUCT_KEY === 'smoothpatches'; // MicroNeedle Skin Patches (teal)
 const GLU = PRODUCT_KEY === 'glutathione'; // Glutathione Strips (bordeaux)
+const EAR = PRODUCT_KEY === 'earcare'; // Ear Care Drops (2 stappen, eenmalig)
 /* A/B-test 3D Secure: de aparte links checkout.getjustjenny.com/3ds, /lubrisense/3ds, /magnesium/3ds en /emorroidi/3ds
    (of ?ab=3ds) → debit- en prepaidkaarten krijgen bij de eerste betaling een verplichte 3DS-bevestiging.
    De gewone links werken exact zoals voorheen. */
 const TDS_VARIANT = /\/3ds\/?$/i.test(location.pathname) || new URLSearchParams(location.search).get('ab') === '3ds';
 // Markt: 'nl' (NL/BE: /nl/<product> of nl.html — iDEAL + Bancontact + kaart via het Payment Element, SEPA-rebills) of 'it'
 // 'us': Engelstalige USD-checkout (en.html, checkout.getjustjenny.com/en/pumpkinoil) — US/CA/UK/AU/NZ (Shopify-markt "Big 5")
-const MARKET = (PRODUCT_KEY === 'pumpkinoil' || PRODUCT_KEY === 'sageleaf' || PRODUCT_KEY === 'cayenne' || HEMO || SKP || GLU || /(^|\/)en(\/|\.html|$)/i.test(location.pathname)) ? 'us'
+const MARKET = (PRODUCT_KEY === 'pumpkinoil' || PRODUCT_KEY === 'sageleaf' || PRODUCT_KEY === 'cayenne' || HEMO || SKP || GLU || EAR || /(^|\/)en(\/|\.html|$)/i.test(location.pathname)) ? 'us'
   : (/(^|\/)nl(\/|\.html|$)/i.test(location.pathname) || new URLSearchParams(location.search).get('m') === 'nl') ? 'nl' : 'it';
 const IS_NL = MARKET === 'nl';
 // Hemorrhoids: geen kortingscode in de checkout (8 dec 2026) → knop + veld + melding verborgen (mobiel én overzicht)
-if (HEMO || SKP || GLU) { const _st = document.createElement('style'); _st.textContent = '.add-discount,.discount-row,.discount-msg{display:none!important}'; document.head.appendChild(_st); }
+if (HEMO || SKP || GLU || EAR) { const _st = document.createElement('style'); _st.textContent = '.add-discount,.discount-row,.discount-msg{display:none!important}'; document.head.appendChild(_st); }
 const IS_US = MARKET === 'us';
 // Lokale munt (alleen Cayenne): ?cur= wordt door de middleware gezet op basis van het land van het IP-adres. Zelfde cijfer, andere munt.
-const LOCAL_CUR = (PRODUCT_KEY === 'cayenne' || GLU) && ['gbp', 'cad', 'aud', 'nzd'].includes((new URLSearchParams(location.search).get('cur') || '').toLowerCase())
+const LOCAL_CUR = (PRODUCT_KEY === 'cayenne' || GLU || EAR) && (EAR ? ['gbp'] : ['gbp', 'cad', 'aud', 'nzd']).includes((new URLSearchParams(location.search).get('cur') || '').toLowerCase())
   ? new URLSearchParams(location.search).get('cur').toLowerCase() : '';
 const CUR = IS_US ? (LOCAL_CUR || 'usd') : 'eur';
 const CUR_SYM = CUR === 'gbp' ? '£' : '$';
@@ -141,6 +143,13 @@ const PRODUCT_CONFIG = {
     PAY_LABEL: 'Complete order',
   },
   // Diosmin + Hesperidin Hemorrhoids Capsules (Engels, USD): REFILL zoals Cayenne, blauw
+  earcare: {
+    PRODUCT_NAME: 'Ear Care Drops',
+    SUCCESS_PATH: '/checkout/thanks',
+    META_CONTENT_IDS: ['10782690935050'],
+    NO_MEMBERSHIP: true, // eenmalige aankoop
+    PAY_LABEL: 'Complete Order',
+  },
   glutathione: {
     PRODUCT_NAME: 'Glutathione Strips',
     SUCCESS_PATH: '/checkout/thanks',
@@ -333,6 +342,13 @@ const PACKS_GLUTATHIONE = {
   3: { label: 'Buy 2 Get 1 FREE (3 boxes)', amount: 4995, compare: 11995, save: 7000, savePct: 58, img: GLA + 'co-3.webp', gifts: [] },
   5: { label: 'Buy 3 Get 2 FREE (5 boxes)', amount: 7995, compare: 15995, save: 8000, savePct: 50, img: GLA + 'co-5.webp', gifts: [] },
 };
+const ECA = 'https://shop.getjustjenny.com/hearback-pdp/assets/';
+const PACKS_EARCARE = {
+  1: { label: '1x Ear Care Drops', amount: 2995, compare: 6000, save: 3005, savePct: 50, img: ECA + 'ec-pack.webp', gifts: [] },
+  2: { label: '2x Ear Care Drops', amount: 3995, compare: 12000, save: 8005, savePct: 67, img: ECA + 'ec-pack.webp', gifts: [] },
+  3: { label: '3x Ear Care Drops', amount: 4995, compare: 18000, save: 13005, savePct: 72, img: ECA + 'ec-pack.webp', gifts: [] },
+  5: { label: '5x Ear Care Drops', amount: 5995, compare: 30000, save: 24005, savePct: 80, img: ECA + 'ec-pack.webp', gifts: [] },
+};
 const SPA = 'https://shop.getjustjenny.com/smoothpatches/assets/';
 const SP_EBOOK = { name: 'Principles of Skin Health E-Guide', sub: 'Free gift with your order', value: 990, img: SPA + 'gift-book.webp' };
 const SP_SECRET = { name: 'Secret Gift', sub: 'Free gift with your order', value: 2499, img: SPA + 'gift-secret.webp' };
@@ -342,7 +358,7 @@ const PACKS_SMOOTHPATCHES = {
   3: { label: '2x MicroNeedle Skin Patches', amount: 3995, compare: 11600, save: 7605, savePct: 66, img: SPA + 'offer-2.webp', gifts: [SP_EBOOK, SP_SECRET] },
   5: { label: '3x MicroNeedle Skin Patches', amount: 5995, compare: 17400, save: 11405, savePct: 66, img: SPA + 'offer-3.webp', gifts: [SP_EBOOK, SP_SECRET, SP_XL] },
 };
-const PACKS = PRODUCT_KEY === 'glutathione' ? PACKS_GLUTATHIONE : PRODUCT_KEY === 'smoothpatches' ? PACKS_SMOOTHPATCHES : PRODUCT_KEY === 'hemorrhoidsb' ? PACKS_HEMORRHOIDS_B : PRODUCT_KEY === 'hemorrhoids' ? PACKS_HEMORRHOIDS : PRODUCT_KEY === 'cayenne' ? PACKS_CAYENNE : PRODUCT_KEY === 'sageleaf' ? PACKS_SAGELEAF : PRODUCT_KEY === 'pumpkinoil' ? PACKS_PUMPKINOIL : PRODUCT_KEY === 'ceylon' ? PACKS_CEYLON : PRODUCT_KEY === 'lubrisense' ? PACKS_LUBRISENSE : PRODUCT_KEY === 'magnesium' ? PACKS_MAGNESIUM : PRODUCT_KEY === 'emorroidi' ? PACKS_EMORROIDI : PRODUCT_KEY === 'urinapatches' ? PACKS_URINAPATCHES : PRODUCT_KEY === 'pumpkinseed' ? PACKS_PUMPKINSEED : PACKS_NEUROTONE;
+const PACKS = EAR ? PACKS_EARCARE : PRODUCT_KEY === 'glutathione' ? PACKS_GLUTATHIONE : PRODUCT_KEY === 'smoothpatches' ? PACKS_SMOOTHPATCHES : PRODUCT_KEY === 'hemorrhoidsb' ? PACKS_HEMORRHOIDS_B : PRODUCT_KEY === 'hemorrhoids' ? PACKS_HEMORRHOIDS : PRODUCT_KEY === 'cayenne' ? PACKS_CAYENNE : PRODUCT_KEY === 'sageleaf' ? PACKS_SAGELEAF : PRODUCT_KEY === 'pumpkinoil' ? PACKS_PUMPKINOIL : PRODUCT_KEY === 'ceylon' ? PACKS_CEYLON : PRODUCT_KEY === 'lubrisense' ? PACKS_LUBRISENSE : PRODUCT_KEY === 'magnesium' ? PACKS_MAGNESIUM : PRODUCT_KEY === 'emorroidi' ? PACKS_EMORROIDI : PRODUCT_KEY === 'urinapatches' ? PACKS_URINAPATCHES : PRODUCT_KEY === 'pumpkinseed' ? PACKS_PUMPKINSEED : PACKS_NEUROTONE;
 // Verzendopties — moeten gelijk zijn aan SHIPPING in lib/checkout.js
 const SHIP = {
   free:    { cents: 0,   title: T.shipFree },
@@ -371,7 +387,7 @@ let P = PACKS[pack];
 // fire here on page parse — removed: it double-counted IC and muddied the signal
 // sent to Meta's optimizer.)
 
-let shipMethod = 'insured'; // standaard: Express 3,95 €
+let shipMethod = EAR ? 'free' : 'insured'; // standaard: Express 3,95 €
 let promo = null; // { code, percent_off, amount_off, duration }
 
 const $ = (s, r) => (r || document).querySelector(s);
@@ -898,7 +914,7 @@ const BASE_FONT = IS_MOBILE ? '16px' : '14px';
 const appearance = {
   labels: 'floating',
   variables: {
-    colorPrimary: HEMO ? '#3440CF' : SKP ? '#1F6F5F' : GLU ? '#6B1A26' : PRODUCT_KEY === 'cayenne' ? '#8E1B20' : PRODUCT_KEY === 'sageleaf' ? '#2F5A45' : IS_US ? '#C9643A' : '#2c6e65',
+    colorPrimary: EAR ? '#2C3A40' : HEMO ? '#3440CF' : SKP ? '#1F6F5F' : GLU ? '#6B1A26' : PRODUCT_KEY === 'cayenne' ? '#8E1B20' : PRODUCT_KEY === 'sageleaf' ? '#2F5A45' : IS_US ? '#C9643A' : '#2c6e65',
     colorText: '#1a1a1a',
     colorTextSecondary: '#707070',
     colorDanger: '#c0392b',
@@ -1945,7 +1961,14 @@ document.addEventListener('DOMContentLoaded', () => {
     $$('.js-membership-name').forEach(el => { el.textContent = CONFIG.MEMBERSHIP_NAME; });
     $$('img[alt="NeuroTone"]').forEach(el => { el.alt = CONFIG.PRODUCT_NAME; });
     // Geen membership (Magnesium Freeze): abonnementstekst onderaan weg → alleen de algemene voorwaarden van de winkel
-    if (CONFIG.NO_MEMBERSHIP) {
+    if (CONFIG.NO_MEMBERSHIP && IS_US) {
+      $$('.sub-terms').forEach(el => {
+        el.innerHTML = 'By clicking complete order, you agree to our '
+          + '<a href="https://www.getjustjenny.com/policies/terms-of-service" target="_blank" rel="noopener">Terms of Service</a> and '
+          + '<a href="https://www.getjustjenny.com/policies/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>. '
+          + 'One-time payment: no subscription and no further charges.';
+      });
+    } else if (CONFIG.NO_MEMBERSHIP) {
       $$('.sub-terms').forEach(el => {
         el.innerHTML = 'Cliccando su «' + PAY_LABEL + '» accetto i '
           + '<a href="https://www.getjustjenny.com/policies/terms-of-service" target="_blank" rel="noopener">Termini e condizioni</a> '

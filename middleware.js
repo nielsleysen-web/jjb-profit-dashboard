@@ -90,6 +90,15 @@ export function middleware(req) {
     to.searchParams.set("p", "hemorrhoids");
     return NextResponse.rewrite(to);
   }
+  // Ear Care Drops (eenmalig, 2 stappen, USD of GBP): checkout.getjustjenny.com/en/earcare (of /earcare)
+  if (/^\/(?:checkout\/)?en\/earcare\/?$/i.test(url.pathname) || (onCheckoutHost && /^\/earcare\/?$/i.test(url.pathname))) {
+    const to = url.clone();
+    to.pathname = "/checkout/ec.html";
+    to.searchParams.set("p", "earcare");
+    const cc = String(req.headers.get("x-vercel-ip-country") || "").toUpperCase();
+    if (cc === "GB" && !to.searchParams.get("cur")) to.searchParams.set("cur", "gbp");
+    return NextResponse.rewrite(to);
+  }
   // Glutathione Strips (refill, lokale munt): checkout.getjustjenny.com/en/glutathione (of /glutathione)
   if (/^\/(?:checkout\/)?en\/glutathione\/?$/i.test(url.pathname) || (onCheckoutHost && /^\/glutathione\/?$/i.test(url.pathname))) {
     const to = url.clone();
