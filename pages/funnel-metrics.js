@@ -133,8 +133,9 @@ function MetricChart({ label, total, series, getV, format = fmtInt, big = false 
 
 /* Overzichtskaart per funnel: bezoekers per pagina + CTR % vanaf pagina 1,
    daarna add to cart → checkout bereikt → aankopen (alles t.o.v. pagina 1). */
-function FunnelCard({ f, checkoutReached, onOpen }) {
+function FunnelCard({ f, checkoutReached, onOpen, products, onLink }) {
   const base = f.steps[0]?.pvu || 0;
+  const [editing, setEditing] = useState(false);
   const rows = [
     ...f.steps.map((s, i) => ({ key: s.path, label: s.path || "/", n: s.pvu, sub: `${fmtInt(s.pv)} views`, page: true, first: i === 0, ab: (s.variants || []).length > 0 })),
     { key: "_cc", label: "Add to cart", sub: "clicked the checkout button", n: f.checkoutClicks },
@@ -152,8 +153,26 @@ function FunnelCard({ f, checkoutReached, onOpen }) {
           <div style={{ width: "40px", height: "40px", borderRadius: "10px", background: "#f1f5f9", flexShrink: 0 }} />
         )}
         <div style={{ minWidth: 0, flex: "1 1 220px" }}>
-          <div style={{ fontWeight: 800, fontSize: "14.5px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.product?.title || f.key}</div>
-          <a href={`https://${f.key}`} target="_blank" rel="noreferrer" style={{ fontSize: "11.5px", color: "#64748b", textDecoration: "none" }}>{f.key} ↗</a>
+          <a href={`https://${f.key}`} target="_blank" rel="noreferrer" style={{ display: "block", fontWeight: 800, fontSize: "14.5px", color: "#0f172a", textDecoration: "none", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.key} <span style={{ color: "#94a3b8", fontWeight: 400 }}>↗</span></a>
+          <div style={{ fontSize: "11.5px", color: "#64748b", display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginTop: "2px" }}>
+            {editing ? (
+              <select autoFocus defaultValue={f.productLink || ""}
+                onChange={(e) => { onLink(f.key, e.target.value); setEditing(false); }} onBlur={() => setEditing(false)}
+                style={{ fontSize: "12px", padding: "4px 6px", border: "1px solid #cfd6e1", borderRadius: "7px", fontFamily: "inherit", maxWidth: "280px" }}>
+                <option value="">Automatic</option>
+                <option value="none">— Not linked —</option>
+                {(products || []).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+              </select>
+            ) : (
+              <>
+                <span>Product: <b style={{ color: f.product ? "#334155" : "#b45309" }}>{f.product?.title || "not linked"}</b></span>
+                {f.product && f.product.source !== "manual" && <span style={{ color: "#a4adbd" }}>(auto)</span>}
+                <button onClick={() => setEditing(true)} style={{ border: "none", background: "none", padding: 0, color: "#3b4fd8", fontSize: "11.5px", fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+                  {f.product ? "change" : "link product"}
+                </button>
+              </>
+            )}
+          </div>
         </div>
         <div style={{ display: "flex", gap: "22px", flexWrap: "wrap" }}>
           {[["Visitors", fmtInt(base)], ["Orders", fmtInt(f.orders)], ["Revenue", fmtEur(f.revenue)], ["CVR", pct(f.orders, base)]].map(([l, v]) => (
@@ -283,6 +302,30 @@ export default function FunnelMetrics() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null); // key van de open funnel (host/segment)
   const [cvRows, setCvRows] = useState(null); // checkout bereikt, per funnelbron (host/pad)
+  const [productSel, setProductSel] = useState(null); // gekozen product in de kiezer (null = alle)
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("product");
+    if (q) setProductSel(q);
+  }, []);
+  const pickProduct = (k) => {
+    setProductSel(k);
+    setSelected(null);
+    const u = new URL(window.location.href);
+    if (k) u.searchParams.set("product", k); else u.searchParams.delete("product");
+    window.history.replaceState(null, "", u.toString());
+  };
+  // Funnel aan een product koppelen (of terug naar automatisch / bewust niet gekoppeld)
+  const linkProduct = async (key, productId) => {
+    try {
+      const r = await fetch("/api/funnel-metrics", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, productId }) });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.error || "save failed");
+      const res = await fetch(`/api/funnel-metrics?from=${range.from}&to=${range.to}`).then((x) => x.json());
+      if (res && res.success) setData(res);
+    } catch (e) {
+      alert(`Could not save: ${e.message}`);
+    }
+  };
 
   useEffect(() => {
     if (preset !== "custom") setRange(presetRange(preset));
@@ -314,6 +357,19 @@ export default function FunnelMetrics() {
     checkoutByKey[k] = (checkoutByKey[k] || 0) + (r.visitors || 0);
   }
   const current = selected ? funnels.find((f) => f.key === selected) : null;
+  // Productkiezer: funnels gegroepeerd per product
+  const pKey = (f) => (f.product?.id ? String(f.product.id) : f.product?.title ? `t:${f.product.title}` : "none");
+  const groups = {};
+  for (const f of funnels) {
+    const k = pKey(f);
+    const g = (groups[k] = groups[k] || { key: k, title: f.product?.title || "Not linked", image: f.product?.image || "", n: 0, u: 0 });
+    g.n += 1;
+    g.u += f.steps[0]?.pvu || 0;
+  }
+  const groupList = Object.values(groups).sort((a, b) => (a.key === "none") - (b.key === "none") || b.u - a.u);
+  const shown = productSel ? funnels.filter((f) => pKey(f) === productSel) : funnels;
+  const selGroup = productSel ? groups[productSel] || (data?.products || []).map((p) => ({ key: String(p.id), title: p.title, image: p.image })).find((g) => g.key === productSel) : null;
+  const sum = (fn) => shown.reduce((s, f) => s + (fn(f) || 0), 0);
   const dateInput = { padding: "7px 10px", border: "1px solid #e2e6ec", borderRadius: "9px", fontSize: "12.5px", fontFamily: "inherit", color: "#334155", background: "#fff" };
 
   return (
@@ -399,10 +455,52 @@ export default function FunnelMetrics() {
           No funnel traffic recorded in this period.
         </div>
       ) : (
-        /* ===== Overzicht: per funnel een kaart met bezoekers per pagina en CTR vanaf pagina 1 ===== */
+        /* ===== Overzicht: productkiezer + per funnel een kaart met bezoekers per pagina en CTR vanaf pagina 1 ===== */
         <>
-          {funnels.map((f) => (
-            <FunnelCard key={f.key} f={f} checkoutReached={cvRows ? checkoutByKey[f.key] || 0 : null} onOpen={() => setSelected(f.key)} />
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
+            {[{ key: null, title: "All products", n: funnels.length }, ...groupList].map((g) => {
+              const on = (productSel || null) === g.key;
+              return (
+                <button key={g.key || "all"} onClick={() => pickProduct(g.key)}
+                  style={{ display: "flex", alignItems: "center", gap: "8px", padding: g.image ? "5px 12px 5px 5px" : "7px 12px", borderRadius: "999px", cursor: "pointer", fontFamily: "inherit", fontSize: "12.5px", fontWeight: 600,
+                    border: `1px solid ${on ? ACCENT : "#e2e6ec"}`, background: on ? "#eef1ff" : "#fff", color: on ? "#2d3fc4" : g.key === "none" ? "#b45309" : "#334155", maxWidth: "320px" }}>
+                  {g.image && <img src={g.image} alt="" style={{ width: "26px", height: "26px", borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />}
+                  <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{String(g.title).replace(/^Just Jenny™?\s*/i, "")}</span>
+                  <span style={{ fontSize: "11px", fontWeight: 700, color: on ? "#2d3fc4" : "#94a3b8" }}>{g.n}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {productSel && (
+            <div style={{ ...ui.card, padding: "16px 18px", marginBottom: "14px", display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
+              {selGroup?.image ? <img src={selGroup.image} alt="" style={{ width: "48px", height: "48px", borderRadius: "12px", objectFit: "cover", border: "1px solid #eceef2" }} /> : null}
+              <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+                <div style={{ fontWeight: 800, fontSize: "16px" }}>{selGroup?.title || "Product"}</div>
+                <div style={{ fontSize: "12px", color: "#64748b" }}>{shown.length} funnel{shown.length === 1 ? "" : "s"} with traffic in this period</div>
+              </div>
+              <div style={{ display: "flex", gap: "22px", flexWrap: "wrap" }}>
+                {(() => {
+                  const u = sum((f) => f.steps[0]?.pvu), o = sum((f) => f.orders);
+                  const co = cvRows ? sum((f) => checkoutByKey[f.key]) : null;
+                  return [["Visitors", fmtInt(u)], ["Add to cart", fmtInt(sum((f) => f.checkoutClicks))], ...(co != null ? [["Checkouts", fmtInt(co)]] : []), ["Orders", fmtInt(o)], ["Revenue", fmtEur(sum((f) => f.revenue))], ["CVR", pct(o, u)]];
+                })().map(([l, v]) => (
+                  <div key={l} style={{ textAlign: "right" }}>
+                    <div style={{ ...ui.label, fontSize: "10px" }}>{l}</div>
+                    <div style={{ fontWeight: 800, fontSize: "15px", fontVariantNumeric: "tabular-nums" }}>{v}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {shown.length === 0 && (
+            <div style={{ ...ui.card, padding: "32px", textAlign: "center", color: "#8a92a3", fontSize: "13px", marginBottom: "14px" }}>
+              {productSel === "none" ? "All funnels are linked to a product." : 'No funnels with traffic for this product in this period. Pick a longer period, or link a funnel to it via "link product".'}
+            </div>
+          )}
+          {shown.map((f) => (
+            <FunnelCard key={f.key} f={f} checkoutReached={cvRows ? checkoutByKey[f.key] || 0 : null} onOpen={() => setSelected(f.key)} products={data.products} onLink={linkProduct} />
           ))}
           <p style={{ fontSize: "11.5px", color: "#94a3b8", margin: "4px 2px 0" }}>
             Page 1 = the page with the most unique visitors in the funnel. CTR from page 1 = unique visitors of that step ÷ unique visitors of page 1.
