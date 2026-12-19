@@ -63,6 +63,43 @@ async function readData(handle) {
   try { return raw ? JSON.parse(raw) : null; } catch { return null; }
 }
 
+async function writeData(handle, value) {
+  const data = await shopifyGraphql(
+    `mutation Save($handle: String!, $value: String!) {
+      metaobjectUpsert(handle: { type: "jjb_dashboard_data", handle: $handle }, metaobject: { fields: [{ key: "data", value: $value }] }) {
+        metaobject { id }
+        userErrors { message }
+      }
+    }`,
+    { handle, value: JSON.stringify(value) }
+  );
+  const errs = data?.metaobjectUpsert?.userErrors || [];
+  if (errs.length) throw new Error(errs.map((e) => e.message).join(", "));
+}
+
+/* ---- Shopify-producten (voor de productkiezer), 10 min in het geheugen ---- */
+let productsCache = { at: 0, list: [] };
+async function getProducts() {
+  if (productsCache.list.length && Date.now() - productsCache.at < 600000) return productsCache.list;
+  const list = [];
+  let after = null;
+  for (let i = 0; i < 4; i++) {
+    const d = await shopifyGraphql(
+      `query P($after: String) { products(first: 100, after: $after, sortKey: TITLE, query: "-status:archived") {
+        pageInfo { hasNextPage endCursor }
+        nodes { id title handle featuredImage { url(transform: {maxWidth: 120, maxHeight: 120}) } }
+      } }`,
+      { after }
+    );
+    for (const n of d.products.nodes) list.push({ id: n.id.split("/").pop(), title: n.title, handle: n.handle, image: n.featuredImage?.url || "" });
+    if (!d.products.pageInfo.hasNextPage) break;
+    after = d.products.pageInfo.endCursor;
+  }
+  productsCache = { at: Date.now(), list };
+  return list;
+}
+const norm = (t) => String(t || "").toLowerCase().replace(/just jenny|™|®/g, "").replace(/[^a-z0-9]/g, "");
+
 /* ---- Redis ---- */
 async function redisPipeline(cmds) {
   if (!cmds.length) return [];
@@ -83,6 +120,17 @@ export default async function handler(req, res) {
     const roles = Array.isArray(session?.roles) ? session.roles : [];
     if (!session || !(session.finance || session.admin || roles.includes("Funnel Builder"))) {
       return res.status(401).json({ success: false, error: "No access" });
+    }
+    // POST { key, productId } → funnel handmatig aan een product koppelen (productId leeg = koppeling weg)
+    if (req.method === "POST") {
+      const key = String(req.body?.key || "").toLowerCase().slice(0, 120);
+      // productId: Shopify-id, "none" = bewust niet gekoppeld, leeg = terug naar automatisch
+      const productId = req.body?.productId === "none" ? "none" : String(req.body?.productId || "").replace(/[^0-9]/g, "");
+      if (!key) return res.status(400).json({ success: false, error: "key missing" });
+      const map = (await readData("funnel-products")) || {};
+      if (productId) map[key] = productId; else delete map[key];
+      await writeData("funnel-products", map);
+      return res.status(200).json({ success: true, key, productId: productId || null });
     }
     if (req.method !== "GET") return res.status(405).json({ success: false });
     if (!R_URL || !R_TOK) {
@@ -238,6 +286,55 @@ export default async function handler(req, res) {
       }
     }
 
+    // 4b. Product per funnel: handmatige koppeling > launch-taak > producten in de orders > naam in de URL
+    let products = [];
+    try { products = await getProducts(); } catch {}
+    const byId = Object.fromEntries(products.map((x) => [x.id, x]));
+    const byNorm = {};
+    for (const x of products) byNorm[norm(x.title)] = byNorm[norm(x.title)] || x;
+    let manual = {};
+    try { manual = (await readData("funnel-products")) || {}; } catch {}
+    // Meest gekochte hoofdproduct per funnel-key (alle orders in de store, niet alleen de periode)
+    const orderProd = {};
+    for (const o of Object.values(store.orders || {})) {
+      const h = (o.host || "").toLowerCase();
+      const title = (o.products || [])[0];
+      if (!h || !title) continue;
+      const k = o.path ? `${h}/${String(o.path).toLowerCase()}` : h;
+      const m = (orderProd[k] = orderProd[k] || {});
+      m[title] = (m[title] || 0) + 1;
+    }
+    const GENERIC = new Set(["try", "shop", "www", "go", "get", "checkout", "app", "pages", "lp"]);
+    const byName = (key) => {
+      const [host, seg] = key.split("/");
+      const tokens = [...(seg || "").split(/[-_]/), ...(seg ? [seg.replace(/[-_]/g, "")] : [])];
+      const sub = host.split(".")[0];
+      if (!GENERIC.has(sub)) tokens.push(sub); // cayenne.getjustjenny.com/listicle → "cayenne"
+      const cands = tokens.map(norm).filter((t) => t.length >= 5 && !/^\d+$/.test(t));
+      for (const t of cands) {
+        const hit = products.find((x) => norm(x.title).includes(t) || norm(x.handle).includes(t));
+        if (hit) return hit;
+      }
+      return null;
+    };
+    const resolveProduct = (key) => {
+      if (manual[key] === "none") return null;
+      if (manual[key] && byId[manual[key]]) return { ...byId[manual[key]], source: "manual" };
+      const task = productByKey[key];
+      if (task) {
+        const hit = byNorm[norm(task.title)] || products.find((x) => norm(task.title) && norm(x.title).includes(norm(task.title)));
+        return hit ? { ...hit, source: "task" } : { id: null, title: task.title, image: task.image, source: "task" };
+      }
+      const op = orderProd[key];
+      if (op) {
+        const top = Object.entries(op).sort((a, b) => b[1] - a[1])[0][0];
+        const hit = byNorm[norm(top)] || products.find((x) => x.title === top);
+        if (hit) return { ...hit, source: "orders" };
+      }
+      const nm = byName(key);
+      return nm ? { ...nm, source: "name" } : null;
+    };
+
     // 5. Response: per funnel de stappen (gesorteerd op uniques) + dagreeks voor de grafiek
     const datesAsc = [...dates].reverse();
     const allKeys = new Set([...Object.keys(fun), ...Object.keys(ordersBy)]);
@@ -271,7 +368,8 @@ export default async function handler(req, res) {
       return {
         key,
         host: f?.host || key.split("/")[0],
-        product: productByKey[key] || null,
+        product: resolveProduct(key),
+        productLink: manual[key] || null, // handmatige keuze ("none" of product-id), anders automatisch
         steps,
         series,
         totalUniques: steps.length ? steps[0].pvu : 0,
@@ -281,7 +379,7 @@ export default async function handler(req, res) {
       };
     }).sort((a, b) => b.totalUniques - a.totalUniques || b.revenue - a.revenue);
 
-    return res.status(200).json({ success: true, configured: true, from, to, funnels, noHostOrders, noHostRevenue: Math.round(noHostRevenue * 100) / 100 });
+    return res.status(200).json({ success: true, configured: true, from, to, funnels, products: products.map(({ id, title, image }) => ({ id, title, image })), noHostOrders, noHostRevenue: Math.round(noHostRevenue * 100) / 100 });
   } catch (e) {
     return res.status(500).json({ success: false, error: e.message });
   }
