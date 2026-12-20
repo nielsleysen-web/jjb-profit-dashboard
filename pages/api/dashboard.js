@@ -386,6 +386,7 @@ async function writeCampaignLinks(store) {
 // niet per seconde en de Meta Insights API heeft strakke rate limits. Orders (Shopify)
 // worden WEL bij elke refresh vers opgehaald — sales zie je dus meteen.
 let metaDataCache = { key: "", at: 0, data: null };
+let metaAccountsCache = { at: 0, list: null };
 
 async function fetchMetaData(dateFrom, dateTo) {
   const cacheKey = `${dateFrom}:${dateTo}`;
@@ -403,6 +404,19 @@ async function fetchMetaData(dateFrom, dateTo) {
     console.warn("META_ACCESS_TOKEN not set — ad spend = 0");
     return empty;
   }
+
+  // Ook alle ACTIEVE adaccounts die de token ziet meenemen (nieuw account toegevoegd aan de
+  // system user in Business Manager = automatisch mee in de ad spend, geen env-wijziging nodig)
+  try {
+    if (!metaAccountsCache.list || Date.now() - metaAccountsCache.at > 600000) {
+      const r = await axios.get("https://graph.facebook.com/v21.0/me/adaccounts", { params: { access_token: token, fields: "account_id,name,account_status", limit: 200 }, timeout: 15000 });
+      metaAccountsCache = { at: Date.now(), list: (r.data?.data || []).map((a) => ({ id: String(a.account_id), name: a.name || "", status: a.account_status })) };
+    }
+    for (const a of metaAccountsCache.list) if (a.status === 1 && !accountIds.includes(a.id)) accountIds.push(a.id);
+  } catch (err) {
+    console.warn("Meta adaccounts-lijst:", err.response?.data?.error?.message || err.message);
+  }
+  const accountNames = Object.fromEntries((metaAccountsCache.list || []).map((a) => [a.id, a.name]));
 
   const dailySpend = {}; // { 'YYYY-MM-DD': spend }
   const campaignSpend = []; // [{ name, spend, date }]
@@ -455,13 +469,13 @@ async function fetchMetaData(dateFrom, dateTo) {
           campaignSpend.push({ name: row.campaign_name || "", spend, outboundClicks, date: day });
         }
 
-        accountsData[accountId] = { spend: accountTotal };
+        accountsData[accountId] = { spend: accountTotal, name: accountNames[accountId] || "" };
       } catch (err) {
         const fb = err.response?.data?.error || {};
         const message = fb.message || err.message;
         console.warn(`Meta API error voor account ${accountId}:`, message);
         // Foutmelding meegeven, zodat het dashboard laat zien waarom de ad spend €0 is (token verlopen, rate limit, …)
-        accountsData[accountId] = { spend: 0, error: true, code: fb.code, message: String(message).slice(0, 200) };
+        accountsData[accountId] = { spend: 0, name: accountNames[accountId] || "", error: true, code: fb.code, message: String(message).slice(0, 200) };
       }
     })
   );
@@ -494,6 +508,11 @@ function orderFees(order) {
   return subtotal > 0 ? subtotal * FALLBACK_FEE_PERCENT + FALLBACK_FEE_FIXED : 0;
 }
 
+function hasKnownCOGS(item) {
+  if (item.variant?.inventoryItem?.unitCost?.amount != null) return true;
+  return COGS_MAP[`${item.product?.title || item.title}|${item.variant?.title || ""}`] != null;
+}
+
 function lineItemCOGS(item) {
   const unitCost = item.variant?.inventoryItem?.unitCost?.amount;
   if (unitCost != null) return parseFloat(unitCost) * item.quantity;
@@ -517,6 +536,7 @@ function summarizeOrders(orders) {
   let shipping = 0; // betaalde verzendopties (bv. "Spedizione assicurata") = pure extra winst
   const productMap = {};
   const daily = {}; // { day: { orders, revenue, cogs, fees, shipping } }
+  const missingCogs = {}; // "product — variant" → verkochte stuks zonder kostprijs (unitCost leeg in Shopify)
 
   for (const order of orders) {
     totalOrders++;
@@ -560,6 +580,10 @@ function summarizeOrders(orders) {
 
       cogs += itemCogs;
       daily[day].cogs += itemCogs;
+      if (!hasKnownCOGS(item) && itemBase > 0) {
+        const k = `${title}${item.variant?.title && item.variant.title !== "Default Title" ? ` — ${item.variant.title}` : ""}`;
+        missingCogs[k] = (missingCogs[k] || 0) + item.quantity;
+      }
 
       if (itemRevenue === 0 && itemCogs === 0) continue; // gratis geschenken overslaan
 
@@ -584,7 +608,7 @@ function summarizeOrders(orders) {
     }
   }
 
-  return { totalOrders, revenue, cogs, fees, shipping, productMap, daily };
+  return { totalOrders, revenue, cogs, fees, shipping, productMap, daily, missingCogs };
 }
 
 function pctChange(current, previous) {
@@ -837,6 +861,7 @@ function buildDashboard(orders, meta, { dateFrom, dateTo, prevFrom, prevTo, alia
     products,
     unmatchedCampaigns,
     metaAccounts: meta.accountsData,
+    missingCogs: Object.entries(cur.missingCogs || {}).map(([name, units]) => ({ name, units })).sort((a, b) => b.units - a.units),
     // Waarden van de vorige periode (zelfde tijdstip bij Today) — voor "Previous" op de kaarten
     previous: {
       revenue: round2(prev.revenue),
@@ -848,6 +873,8 @@ function buildDashboard(orders, meta, { dateFrom, dateTo, prevFrom, prevTo, alia
       roas: prevAdSpend > 0 ? round2(prev.revenue / prevAdSpend) : 0,
       profitPercent: round1(prevProfitPercent),
       cogsAndFees: round2(prev.cogs + prev.fees),
+      cogs: round2(prev.cogs),
+      fees: round2(prev.fees),
     },
   };
 }
