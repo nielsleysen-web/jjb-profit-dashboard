@@ -295,6 +295,84 @@ function StepTable({ funnel }) {
   );
 }
 
+
+/* A/B-tests op de checkout (nu: offers Ear Care, A = 1x/2x/3x, B = offer F). Bron: /api/checkout-tests (USD). */
+const fmtUsd = (v) => `$${Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+function CheckoutTests({ tests }) {
+  if (!tests || !tests.length) return null;
+  const th = { textAlign: "right", padding: "8px 10px", fontSize: "10.5px", fontWeight: 700, color: "#8a92a3", textTransform: "uppercase", letterSpacing: "0.5px", whiteSpace: "nowrap", borderBottom: "1px solid #eceef2" };
+  const td = { textAlign: "right", padding: "10px", fontSize: "13px", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", borderBottom: "1px solid #f1f3f6" };
+  const lift = (b, a) => (a > 0 && b != null ? (b / a - 1) * 100 : null);
+  const liftCell = (v) => v == null ? "—" : <span style={{ fontWeight: 700, color: v >= 0 ? "#15803d" : "#b91c1c" }}>{v >= 0 ? "+" : ""}{v.toFixed(1)}%</span>;
+  return tests.map((t) => {
+    const [A, B] = t.variants;
+    const mode = String(t.mode || "50").toLowerCase();
+    const status = mode === "off" ? "Stopped · everyone sees A" : mode === "a" || mode === "b" ? `Everyone sees ${mode.toUpperCase()}` : `Running · ${Number.isFinite(parseFloat(mode)) ? parseFloat(mode) : 50}% to B`;
+    const both = A.orders > 0 && B.orders > 0;
+    const best = (k) => (both ? (B[k] > A[k] ? "b" : A[k] > B[k] ? "a" : null) : null);
+    const rpvBest = best("revenuePerVisitor");
+    const mixText = (m) => { const ks = Object.keys(m || {}).sort((x, y) => x - y); return ks.length ? ks.map((k) => `${k}×: ${m[k]}`).join(" · ") : "—"; };
+    const prob = t.probBBetter;
+    return (
+      <div key={t.key} style={{ ...ui.card, padding: "18px 22px", marginBottom: "14px" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", marginBottom: "10px" }}>
+          <div>
+            <div style={{ ...ui.label, marginBottom: "4px" }}>Checkout A/B test</div>
+            <div style={{ fontWeight: 800, fontSize: "16px" }}>{t.title}</div>
+          </div>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+            <span style={{ fontSize: "11.5px", fontWeight: 700, color: mode === "off" ? "#64748b" : "#7c3aed", background: mode === "off" ? "#f1f5f9" : "#f3e8ff", padding: "4px 10px", borderRadius: "999px" }}>{status}</span>
+            <span style={{ fontSize: "11.5px", fontWeight: 700, color: "#334155", background: "#f1f5f9", padding: "4px 10px", borderRadius: "999px" }}>
+              Chance B converts better: {prob == null ? "—" : `${Math.round(prob * 100)}%`}
+            </span>
+          </div>
+        </div>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "760px" }}>
+            <thead>
+              <tr>
+                <th style={{ ...th, textAlign: "left" }}>Variant</th>
+                {["Checkout visitors", "Orders", "CVR", "Revenue", "AOV", "Revenue / visitor", "Bundles sold"].map((h) => <th key={h} style={th}>{h}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {[A, B].map((v) => (
+                <tr key={v.id}>
+                  <td style={{ ...td, textAlign: "left", whiteSpace: "normal" }}>
+                    <div style={{ fontWeight: 800 }}>{v.label}</div>
+                    <div style={{ fontSize: "11.5px", color: "#8a92a3" }}>{v.sub}</div>
+                  </td>
+                  <td style={td}>{fmtInt(v.visitors)}</td>
+                  <td style={td}>{fmtInt(v.orders)}{v.ordersError ? " ⚠" : ""}</td>
+                  <td style={td}>{v.cvr == null ? "—" : `${(v.cvr * 100).toFixed(2)}%`}</td>
+                  <td style={td}>{fmtUsd(v.revenue)}</td>
+                  <td style={td}>{v.aov == null ? "—" : fmtUsd(v.aov)}</td>
+                  <td style={{ ...td, fontWeight: rpvBest === v.id ? 800 : 400, color: rpvBest === v.id ? "#15803d" : "inherit" }}>{v.revenuePerVisitor == null ? "—" : fmtUsd(v.revenuePerVisitor)}</td>
+                  <td style={{ ...td, fontSize: "12px", color: "#475569" }}>{mixText(v.mix)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td style={{ ...td, textAlign: "left", color: "#64748b", fontWeight: 700, borderBottom: 0 }}>B vs A</td>
+                <td style={{ ...td, borderBottom: 0 }}></td>
+                <td style={{ ...td, borderBottom: 0 }}></td>
+                <td style={{ ...td, borderBottom: 0 }}>{liftCell(lift(B.cvr, A.cvr))}</td>
+                <td style={{ ...td, borderBottom: 0 }}></td>
+                <td style={{ ...td, borderBottom: 0 }}>{liftCell(lift(B.aov, A.aov))}</td>
+                <td style={{ ...td, borderBottom: 0 }}>{liftCell(lift(B.revenuePerVisitor, A.revenuePerVisitor))}</td>
+                <td style={{ ...td, borderBottom: 0 }}></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style={{ fontSize: "11.5px", color: "#94a3b8", margin: "10px 2px 0" }}>
+          Visitors = unique checkout visitors per US (Miami) day in each variant. Orders = Shopify orders tagged checkout-ab-e{"{a|b}"}, cancelled orders excluded, refunds subtracted. Amounts in USD.
+          Revenue / visitor decides the winner: it combines conversion and order value.
+        </p>
+      </div>
+    );
+  });
+}
+
 export default function FunnelMetrics() {
   const [preset, setPreset] = useState("7d");
   const [range, setRange] = useState(presetRange("7d"));
@@ -302,6 +380,7 @@ export default function FunnelMetrics() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null); // key van de open funnel (host/segment)
   const [cvRows, setCvRows] = useState(null); // checkout bereikt, per funnelbron (host/pad)
+  const [abTests, setAbTests] = useState(null); // A/B-tests op de checkout (/api/checkout-tests)
   const [productSel, setProductSel] = useState(null); // gekozen product in de kiezer (null = alle)
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("product");
@@ -339,6 +418,10 @@ export default function FunnelMetrics() {
       .then((r) => r.json())
       .then((d) => { if (on) setCvRows(d && d.success ? d.rows || [] : null); })
       .catch(() => { if (on) setCvRows(null); });
+    fetch(`/api/checkout-tests?from=${range.from}&to=${range.to}`)
+      .then((r) => r.json())
+      .then((d) => { if (on) setAbTests(d && d.success ? d.tests || [] : null); })
+      .catch(() => { if (on) setAbTests(null); });
     fetch(`/api/funnel-metrics?from=${range.from}&to=${range.to}`)
       .then((r) => r.json())
       .then((d) => { if (on) { setData(d); setLoading(false); } })
@@ -457,6 +540,7 @@ export default function FunnelMetrics() {
       ) : (
         /* ===== Overzicht: productkiezer + per funnel een kaart met bezoekers per pagina en CTR vanaf pagina 1 ===== */
         <>
+          <CheckoutTests tests={abTests} />
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
             {[{ key: null, title: "All products", n: funnels.length }, ...groupList].map((g) => {
               const on = (productSel || null) === g.key;
