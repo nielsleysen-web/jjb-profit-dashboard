@@ -405,8 +405,10 @@ async function fetchMetaData(dateFrom, dateTo) {
   }
   // Twee mogelijke tokens: de system user (META_ACCESS_TOKEN) en een persoonlijke token van je eigen
   // Facebook-profiel (META_USER_TOKEN, 60 dagen geldig) voor advertentieaccounts die je niet zelf bezit.
-  const mainToken = process.env.META_ACCESS_TOKEN;
-  const userToken = process.env.META_USER_TOKEN;
+  // Spaties, enters, aanhalingstekens of backticks rond een geplakte token weghalen
+  const cleanTok = (t) => String(t || "").trim().replace(/^[`'"\s]+|[`'"\s]+$/g, "") || undefined;
+  const mainToken = cleanTok(process.env.META_ACCESS_TOKEN);
+  const userToken = cleanTok(process.env.META_USER_TOKEN);
   const accountIds = mainToken
     ? (process.env.META_AD_ACCOUNT_IDS || "1729,2349").split(",").map((s) => s.trim()).filter(Boolean)
     : [];
