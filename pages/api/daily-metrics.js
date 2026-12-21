@@ -1,8 +1,10 @@
 // pages/api/daily-metrics.js — dagelijkse cijfers per product naar een Google Sheet
 //
-// Per Miami-dag en per product: CPC, CTR %, CPM, AOV, CVR, ROAS, Revenue (+ spend, orders, kliks, impressies).
-//   - CPC / CTR / CVR op Meta "outbound clicks" (linkkliks naar de funnel), alles in USD
-//   - Revenue = wat de klant betaalde (in USD), zonder orders van $0 (tests) en zonder portaalorders
+// Per Miami-dag en per product, bronnen zoals Niels ze wil:
+//   CPC, CTR %, CPM  → Meta (linkkliks = "Link clicks" in Ads Manager, impressies, spend)
+//   ROAS             → Meta (aankoopwaarde die Meta toeschrijft ÷ spend)
+//   AOV, Revenue     → JJB-dashboard (Shopify: wat de klant betaalde, in USD; zonder $0-tests en portaalorders)
+//   CVR              → JJB-orders ÷ Meta-linkkliks
 //   - Campagnes → product via dezelfde koppeling als het dashboard (namen + campaign links)
 //   - Meta geeft dagen in de tijdzone van het advertentieaccount; orders tellen per Miami-dag
 //
@@ -19,7 +21,7 @@ import { toUSD } from "../../lib/fx";
 import { upsertRows, sheetsBatchUpdate, tabId, conditionalRuleCount } from "../../lib/gsheets";
 
 const TAB = "Daily";
-const HEADER = ["Key", "Date (Miami)", "Product", "CPC $", "CTR %", "CPM $", "AOV $", "CVR %", "ROAS", "Revenue $", "Ad spend $", "Orders", "Link clicks", "Impressions"];
+const HEADER = ["Key", "Date (Miami)", "Product", "CPC $", "CTR %", "CPM $", "AOV $", "CVR %", "ROAS", "Revenue $", "Ad spend $", "Orders", "Link clicks", "Impressions", "Meta purchase value $"];
 // Kleuren (Niels, 21/12). Lager is beter: groen < eerste grens, oranje t/m tweede, rood erboven.
 // Hoger is beter: groen vanaf eerste grens, oranje vanaf tweede, rood eronder.
 // CPM en CTR samen bepalen de CPC (CPC = CPM ÷ (10 × CTR%)); grenzen op de eerste Ear Care-dagen (CTR ±9%, CPM ±$90)
@@ -77,7 +79,7 @@ async function computeDays(from, to) {
   const rows = [];
   for (const d of days) {
     const by = {};
-    const slot = (n) => (by[n] = by[n] || { spend: 0, impressions: 0, clicks: 0, orders: 0, revenue: 0 });
+    const slot = (n) => (by[n] = by[n] || { spend: 0, impressions: 0, clicks: 0, orders: 0, revenue: 0, metaValue: 0 });
     for (const o of orders) {
       if (localDateStr(new Date(o.createdAt)) !== d) continue;
       const v = paidUSD(o);
@@ -87,9 +89,10 @@ async function computeDays(from, to) {
     for (const c of meta.campaignSpend || []) {
       if (c.date !== d || !(c.spend > 0 || c.impressions > 0)) continue;
       const s = slot(productFor(c.name) || "Unlinked campaigns");
-      s.spend += c.spend; s.impressions += c.impressions || 0; s.clicks += c.linkClicks || c.outboundClicks || 0;
+      s.spend += c.spend; s.impressions += c.impressions || 0; s.metaValue += c.metaPurchaseValue || 0;
+      s.clicks += c.inlineLinkClicks || c.linkClicks || c.outboundClicks || 0;
     }
-    const total = { spend: 0, impressions: 0, clicks: 0, orders: 0, revenue: 0 };
+    const total = { spend: 0, impressions: 0, clicks: 0, orders: 0, revenue: 0, metaValue: 0 };
     const line = (label, s) => [
       `${d} | ${label}`, d, label,
       s.clicks ? r2(s.spend / s.clicks) : "",
@@ -97,8 +100,8 @@ async function computeDays(from, to) {
       s.impressions ? r2((s.spend / s.impressions) * 1000) : "",
       s.orders ? r2(s.revenue / s.orders) : "",
       s.clicks ? r2((s.orders / s.clicks) * 100) : "",
-      s.spend ? r2(s.revenue / s.spend) : "",
-      r2(s.revenue), r2(s.spend), s.orders, Math.round(s.clicks), s.impressions,
+      s.spend ? r2(s.metaValue / s.spend) : "",
+      r2(s.revenue), r2(s.spend), s.orders, Math.round(s.clicks), s.impressions, r2(s.metaValue),
     ];
     for (const [name, s] of Object.entries(by).sort((a, b) => b[1].spend + b[1].revenue - (a[1].spend + a[1].revenue))) {
       for (const k of Object.keys(total)) total[k] += s[k];
@@ -147,7 +150,7 @@ async function setupSheet(sheetId) {
     { repeatCell: { range: { sheetId: id, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true }, backgroundColor: { red: 0.93, green: 0.94, blue: 0.95 } } }, fields: "userEnteredFormat(textFormat,backgroundColor)" } },
     { updateDimensionProperties: { range: { sheetId: id, dimension: "COLUMNS", startIndex: 0, endIndex: 1 }, properties: { hiddenByUser: true }, fields: "hiddenByUser" } },
     { updateDimensionProperties: { range: { sheetId: id, dimension: "COLUMNS", startIndex: 2, endIndex: 3 }, properties: { pixelSize: 260 }, fields: "pixelSize" } },
-    ...["CPC $", "CPM $", "AOV $", "Revenue $", "Ad spend $"].map((h) => fmt(h, "$#,##0.00")),
+    ...["CPC $", "CPM $", "AOV $", "Revenue $", "Ad spend $", "Meta purchase value $"].map((h) => fmt(h, "$#,##0.00")),
     ...["CTR %", "CVR %"].map((h) => fmt(h, "0.00\"%\"")),
     fmt("ROAS", "0.00"),
     ...["Orders", "Link clicks", "Impressions"].map((h) => fmt(h, "#,##0")),

@@ -476,13 +476,18 @@ async function fetchMetaData(dateFrom, dateTo) {
           return out;
         };
         const rows = await getAll("campaign_id,campaign_name,spend,impressions");
-        const clicksByKey = {}, allClicksByKey = {};
+        const clicksByKey = {}, allClicksByKey = {}, inlineByKey = {}, valueByKey = {};
         try {
-          for (const row of await getAll("campaign_id,unique_outbound_clicks,outbound_clicks")) {
+          for (const row of await getAll("campaign_id,unique_outbound_clicks,outbound_clicks,inline_link_clicks,action_values")) {
             // unique_outbound_clicks komt als actie-array: [{ action_type: "outbound_click", value: "12" }]
             const k = `${row.campaign_id}:${row.date_start}`;
             clicksByKey[k] = (row.unique_outbound_clicks || []).reduce((sum, a) => sum + parseFloat(a.value || 0), 0);
             allClicksByKey[k] = (row.outbound_clicks || []).reduce((sum, a) => sum + parseFloat(a.value || 0), 0);
+            inlineByKey[k] = parseFloat(row.inline_link_clicks || 0) || 0;
+            // Aankoopwaarde zoals Meta die toeschrijft (voor Meta-ROAS): omni_purchase, anders pixel-purchase
+            const av = row.action_values || [];
+            const pv = av.find((a) => a.action_type === "omni_purchase") || av.find((a) => a.action_type === "offsite_conversion.fb_pixel_purchase") || av.find((a) => a.action_type === "purchase");
+            valueByKey[k] = pv ? parseFloat(pv.value || 0) || 0 : 0;
           }
         } catch (err) {
           console.warn(`Meta outbound clicks voor account ${accountId}:`, err.response?.data?.error?.message || err.message);
@@ -495,7 +500,7 @@ async function fetchMetaData(dateFrom, dateTo) {
           const outboundClicks = clicksByKey[`${row.campaign_id}:${day}`] || 0;
           accountTotal += spend;
           dailySpend[day] = (dailySpend[day] || 0) + spend;
-          campaignSpend.push({ name: row.campaign_name || "", spend, outboundClicks, linkClicks: allClicksByKey[`${row.campaign_id}:${day}`] || 0, impressions: parseInt(row.impressions || 0, 10) || 0, date: day });
+          campaignSpend.push({ name: row.campaign_name || "", spend, outboundClicks, linkClicks: allClicksByKey[`${row.campaign_id}:${day}`] || 0, inlineLinkClicks: inlineByKey[`${row.campaign_id}:${day}`] || 0, metaPurchaseValue: toUSD(valueByKey[`${row.campaign_id}:${day}`] || 0, accountCurrency[accountId] || "EUR", RATES), impressions: parseInt(row.impressions || 0, 10) || 0, date: day });
         }
 
         accountsData[accountId] = { spend: accountTotal, name: accountNames[accountId] || "" };
