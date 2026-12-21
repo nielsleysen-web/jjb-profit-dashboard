@@ -30,7 +30,7 @@ const C = {
   red: "#dc2626",
 };
 const card = { background: C.card, border: `1px solid ${C.line}`, borderRadius: "14px" };
-const STORE_TZ = "Europe/Brussels";
+const STORE_TZ = "America/New_York"; // Miami-tijd: dagen, uren en "Today" volgen de Amerikaanse oostkust
 
 function useIsMobile() {
   const [mobile, setMobile] = useState(false);
@@ -44,7 +44,7 @@ function useIsMobile() {
   return mobile;
 }
 
-const brusselsDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const storeDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 const shiftDay = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000) + 1;
 const fmtDay = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -138,7 +138,7 @@ export default function Dashboard() {
   // Live: bezoekers en checkout-kliks van vandaag (elke 60s)
   useEffect(() => {
     const load = () => {
-      const d = brusselsDay(); // zelfde dag als de KPI-kaarten (winkeldag), anders lopen Live en de kaarten uit elkaar
+      const d = storeDay(); // zelfde dag als de KPI-kaarten (winkeldag), anders lopen Live en de kaarten uit elkaar
       fetch(`/api/funnel-metrics?from=${d}&to=${d}`).then((r) => r.json()).then((r) => setFmToday(r && r.success !== false ? r : null)).catch(() => {});
       fetch(`/api/checkout-visits?from=${d}&to=${d}`).then((r) => r.json()).then((r) => setCvToday(r && r.success ? r.rows || [] : null)).catch(() => {});
     };
@@ -238,8 +238,8 @@ export default function Dashboard() {
       : []),
   ];
 
-  const todayStr = brusselsDay();
-  const purchasesToday = orders.filter((o) => brusselsDay(new Date(o.createdAt)) === todayStr).length;
+  const todayStr = storeDay();
+  const purchasesToday = orders.filter((o) => storeDay(new Date(o.createdAt)) === todayStr).length;
 
   const metricMeta = {
     revenue: { title: "Total sales", value: money(data.revenue), prev: money(prev.revenue), cur: series((p) => p.revenue, pts), cmp: cmp.map((p) => p.revenue), fmt: moneyShort },
@@ -285,7 +285,7 @@ export default function Dashboard() {
           </span>
         )}
         <span style={{ fontSize: "12.5px", color: C.ink3, marginLeft: "4px" }}>{periodText}</span>
-        <span style={{ marginLeft: "auto", fontSize: "12.5px", color: C.ink3 }}>Store time {storeTime} · Brussels</span>
+        <span style={{ marginLeft: "auto", fontSize: "12.5px", color: C.ink3 }}>Store time {storeTime} · Miami</span>
         <button
           onClick={() => { setSpin(true); fetchData(true); setTimeout(() => setSpin(false), 700); }}
           title="Refresh (updates automatically)"
