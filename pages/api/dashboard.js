@@ -34,7 +34,7 @@ function getSession(req) {
 }
 
 const SHOPIFY_API_VERSION = "2025-01";
-const STORE_TIMEZONE = "Europe/Brussels";
+const STORE_TIMEZONE = "America/New_York"; // Miami-tijd (dagen, uren, "Today", vergelijking op zelfde tijdstip)
 
 // Fallback payment fee voor orders zonder geregistreerde transaction fees
 // (bv. PayPal). Shopify Payments fees worden EXACT uit de transacties gelezen.
@@ -120,7 +120,7 @@ export default async function handler(req, res) {
 /* ---------------- date helpers (store-tijdzone, niet UTC) ---------------- */
 
 function localDateStr(date) {
-  // YYYY-MM-DD in Europe/Brussels
+  // YYYY-MM-DD in winkeltijd (Miami)
   return date.toLocaleDateString("sv-SE", { timeZone: STORE_TIMEZONE });
 }
 
@@ -258,7 +258,8 @@ async function fetchShopifyOrders(dateFrom, dateTo) {
   const token = await getShopifyToken(storeUrl);
 
   const endpoint = `https://${storeUrl}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`;
-  const searchQuery = `created_at:>='${dateFrom}T00:00:00+02:00' AND created_at:<='${dateTo}T23:59:59+02:00' AND -tag:membership-item`; // portaalbestellingen (break-even) niet meetellen
+  // Ruim venster in UTC (±12u); de orders worden daarna exact op winkeldag (Miami) gefilterd
+  const searchQuery = `created_at:>='${shiftDays(dateFrom, -1)}T12:00:00Z' AND created_at:<='${shiftDays(dateTo, 1)}T12:00:00Z' AND -tag:membership-item`; // portaalbestellingen (break-even) niet meetellen
 
   const orders = [];
   let after = null;
