@@ -109,7 +109,7 @@ async function createShopifyOrder({ invoice, subscription, customer, paymentInte
   // A/B-test 3DS: aankopen via de aparte 3DS-checkoutlinks herkenbaar in Shopify
   if (md.jj_checkout_variant === "3ds") tags.push(md.jj_3ds === "forced" ? "checkout-3ds-forced" : "checkout-3ds");
   // A/B-test checkout NeuroTone (variant A = huidige checkout, B = nieuwe): tag voor /api/ab-checkout
-  if (["a", "b", "c"].includes(md.jj_checkout_ab)) tags.push(`checkout-ab-${md.jj_checkout_ab}`);
+  if (["a", "b", "c", "ea", "eb"].includes(md.jj_checkout_ab)) tags.push(`checkout-ab-${md.jj_checkout_ab}`); // ea/eb = A/B-test offers Ear Care
   // A/B-test order bump (UrinaPatches, Spray Neutralizzante): tag voor /api/ab-bump
   if (["a", "b"].includes(md.jj_bump_ab)) tags.push(`bump-ab-${md.jj_bump_ab}`);
   // Kortingscode in Stripe → zelfde korting op de Shopify-order, zodat de bedragen kloppen

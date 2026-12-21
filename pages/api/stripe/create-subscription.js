@@ -126,7 +126,7 @@ export default async function handler(req, res) {
       ...(CURRENCY !== "eur" ? { currency: CURRENCY } : {}),
       ...(bump ? { bump: BUMP.key, amount_bump: String(BUMP.price) } : {}),
       ...(bumpAb ? { jj_bump_ab: bumpAb } : {}), // A/B-test order bump (a = zonder, b = met bump getoond)
-      ...(["a", "b", "c"].includes(b.checkout_ab) ? { jj_checkout_ab: b.checkout_ab } : {}), // A/B-test checkout NeuroTone
+      ...(["a", "b", "c", "ea", "eb"].includes(b.checkout_ab) ? { jj_checkout_ab: b.checkout_ab } : {}), // A/B-test checkout NeuroTone (a/b/c) en offers Ear Care (ea/eb)
       ...(clientIp ? { client_ip: clientIp } : {}),
       ...(clientUa ? { client_ua: clientUa } : {}),
     };
