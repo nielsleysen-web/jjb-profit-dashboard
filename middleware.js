@@ -30,6 +30,24 @@ export const config = { matcher: ["/((?!_next/|api/|favicon.ico|checkout/|.*\\..
    dezelfde variant. Alleen NeuroTone op de gewone link — /lubrisense, /magnesium, /emorroidi en de /3ds-links
    doen niet mee. */
 const AB_COOKIE = "jj_ab";
+/* A/B-test offers Ear Care Drops (21 dec 2026): A = 1x / 2x / 3x, B = offer F (1x / Buy 2 Get 1 FREE / Buy 3 Get 2 FREE).
+   env JJ_EARCARE_AB: niet gezet / "50" → 50% B (een getal 0–100 = % naar B); "off" → iedereen A, niet gemeten (cookie gewist);
+   "a" / "b" → iedereen die variant, wél gemeten. ?o=f (of ?o=b) / ?o=a in de link toont B / A zonder cookie (bekijken).
+   Cookie jj_ec_ab houdt een bezoeker 30 dagen in dezelfde variant; checkout.js leest de cookie (variant → Shopify-tag
+   checkout-ab-ea / checkout-ab-eb, bezoeken → /api/checkout-visit) en de resultaten staan op de Funnels-pagina. */
+const EC_AB_COOKIE = "jj_ec_ab";
+function ecVariant(req, onCheckoutHost) {
+  const o = String(req.nextUrl.searchParams.get("o") || "").toLowerCase();
+  if (o === "f" || o === "b" || o === "a") return { v: o === "a" ? "a" : "b", cookie: null };
+  const mode = String(process.env.JJ_EARCARE_AB || "50").trim().toLowerCase();
+  if (mode === "off") return { v: "a", cookie: req.cookies.get(EC_AB_COOKIE) ? "clear" : null };
+  if (!onCheckoutHost) return { v: "a", cookie: null };
+  if (mode === "a" || mode === "b") return { v: mode, cookie: "set" };
+  const c = req.cookies.get(EC_AB_COOKIE)?.value;
+  if (c === "a" || c === "b") return { v: c, cookie: null };
+  const pct = parseFloat(mode);
+  return { v: Math.random() * 100 < (Number.isFinite(pct) ? pct : 50) ? "b" : "a", cookie: "set" };
+}
 function abVariant(req, onCheckoutHost) {
   const q = req.nextUrl.searchParams.get("ab");
   if (q === "a" || q === "b") return { v: q, cookie: "set" };
@@ -99,6 +117,9 @@ export function middleware(req) {
     if (cc === "GB" && !to.searchParams.get("cur")) to.searchParams.set("cur", "gbp");
     const res = NextResponse.rewrite(to);
     if (/^[A-Z]{2}$/.test(cc)) res.cookies.set("jj_cc", cc, { path: "/", maxAge: 86400, sameSite: "lax" }); // IP-land → client leest dit voor valuta + adresvelden
+    const ecab = ecVariant(req, onCheckoutHost); // A/B-test offers (A = 1x/2x/3x, B = offer F)
+    if (ecab.cookie === "set") res.cookies.set(EC_AB_COOKIE, ecab.v, { path: "/", maxAge: 30 * 86400, sameSite: "lax", secure: true });
+    if (ecab.cookie === "clear") res.cookies.set(EC_AB_COOKIE, "", { path: "/", maxAge: 0 });
     return res;
   }
   // Glutathione Strips (refill, lokale munt): checkout.getjustjenny.com/en/glutathione (of /glutathione)
