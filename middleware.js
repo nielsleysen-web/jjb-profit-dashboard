@@ -97,7 +97,9 @@ export function middleware(req) {
     to.searchParams.set("p", "earcare");
     const cc = String(req.headers.get("x-vercel-ip-country") || "").toUpperCase();
     if (cc === "GB" && !to.searchParams.get("cur")) to.searchParams.set("cur", "gbp");
-    return NextResponse.rewrite(to);
+    const res = NextResponse.rewrite(to);
+    if (/^[A-Z]{2}$/.test(cc)) res.cookies.set("jj_cc", cc, { path: "/", maxAge: 86400, sameSite: "lax" }); // IP-land → client leest dit voor valuta + adresvelden
+    return res;
   }
   // Glutathione Strips (refill, lokale munt): checkout.getjustjenny.com/en/glutathione (of /glutathione)
   if (/^\/(?:checkout\/)?en\/glutathione\/?$/i.test(url.pathname) || (onCheckoutHost && /^\/glutathione\/?$/i.test(url.pathname))) {

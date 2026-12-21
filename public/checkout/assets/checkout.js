@@ -59,8 +59,12 @@ const IS_NL = MARKET === 'nl';
 if (HEMO || SKP || GLU || EAR) { const _st = document.createElement('style'); _st.textContent = '.add-discount,.discount-row,.discount-msg{display:none!important}'; document.head.appendChild(_st); }
 const IS_US = MARKET === 'us';
 // Lokale munt (alleen Cayenne): ?cur= wordt door de middleware gezet op basis van het land van het IP-adres. Zelfde cijfer, andere munt.
-const LOCAL_CUR = (PRODUCT_KEY === 'cayenne' || GLU || EAR) && (EAR ? ['gbp'] : ['gbp', 'cad', 'aud', 'nzd']).includes((new URLSearchParams(location.search).get('cur') || '').toLowerCase())
-  ? new URLSearchParams(location.search).get('cur').toLowerCase() : '';
+const JJ_CC = ((document.cookie.match(/(?:^|;\s*)jj_cc=([A-Za-z]{2})/) || [])[1] || '').toUpperCase();
+const CC_CUR = { GB: 'gbp', CA: 'cad', AU: 'aud', NZ: 'nzd' };
+// Valuta uit ?cur= in de URL, of — alleen Ear Care — uit het IP-land (cookie jj_cc, gezet door de /earcare middleware)
+const CUR_PARAM = (new URLSearchParams(location.search).get('cur') || (EAR ? CC_CUR[JJ_CC] : '') || '').toLowerCase();
+const LOCAL_CUR = (PRODUCT_KEY === 'cayenne' || GLU || EAR) && (EAR ? ['gbp'] : ['gbp', 'cad', 'aud', 'nzd']).includes(CUR_PARAM)
+  ? CUR_PARAM : '';
 const CUR = IS_US ? (LOCAL_CUR || 'usd') : 'eur';
 const CUR_SYM = CUR === 'gbp' ? '£' : '$';
 const L = (it, en) => (IS_US ? en : it); // Italiaanse tekst, of Engels op de USD-checkout
@@ -662,7 +666,7 @@ function wireDiscountInputs() {
 function fillCountries(sel) {
   sel.innerHTML = Object.entries(COUNTRIES)
     .map(([code, name]) => `<option value="${code}">${name}</option>`).join('');
-  sel.value = ALLOWED_COUNTRIES[0];
+  sel.value = (EAR && ALLOWED_COUNTRIES.includes(JJ_CC)) ? JJ_CC : ALLOWED_COUNTRIES[0];
 }
 function regionUsesSelect(country) { return !!REGION_LISTS[country]; }
 
@@ -705,8 +709,9 @@ function normalizeZip(zip, country) {
 function updateRegionFields() {
   const country = $('#country').value;
   const useSelect = regionUsesSelect(country);
-  $('#state-select-wrap').hidden = !useSelect;
-  $('#state-text-wrap').hidden = useSelect || IS_NL; // NL/BE: geen provincie
+  const hideState = EAR && country === 'GB'; // UK: geen state-veld
+  $('#state-select-wrap').hidden = !useSelect || hideState;
+  $('#state-text-wrap').hidden = useSelect || IS_NL || hideState; // NL/BE: geen provincie; UK: verborgen
   if (useSelect) {
     const list = REGION_LISTS[country] || PROVINCES;
     // No pre-selected default: a silent WA/ON default was being submitted verbatim
@@ -721,7 +726,7 @@ function updateRegionFields() {
     $('#state-free-label').textContent = REGION_REQUIRED.has(country)
       ? 'State/Province' : 'State/Province (optional)';
   }
-  $('#zip-label').textContent = IS_US ? (country === 'US' ? 'ZIP code' : 'Postal code') : T.zip;
+  $('#zip-label').textContent = IS_US ? (country === 'US' ? 'ZIP code' : country === 'GB' ? 'Postcode' : 'Postal code') : T.zip;
   if (IS_US) { const zi = $('#zip'); zi.setAttribute('inputmode', country === 'US' || country === 'AU' || country === 'NZ' ? 'numeric' : 'text'); }
 }
 function stateCodeFromName(country, name) {
@@ -1573,7 +1578,7 @@ function loadPixel(id) {
 function startTimer() {
   const clock = $('#jj-timer-clock'), box = $('#jj-timer');
   if (!clock || !box) return;
-  const KEY = 'jj_timer_end', LEN = 7 * 60 * 1000;
+  const KEY = 'jj_timer_end', LEN = (EAR ? 10 : 7) * 60 * 1000;
   let end = 0;
   try { end = parseInt(sessionStorage.getItem(KEY) || '0', 10); } catch (e) {}
   if (!end || end < Date.now() - 30 * 60 * 1000 || (IS_US && end <= Date.now())) { /* US: afgelopen + opnieuw geladen → nieuwe 7 minuten */ end = Date.now() + LEN; try { sessionStorage.setItem(KEY, String(end)); } catch (e) {} }
@@ -1585,7 +1590,7 @@ function startTimer() {
       return;
     }
     const m = Math.floor(left / 60000), sec = Math.floor((left % 60000) / 1000);
-    clock.textContent = (AB_VARIANT === 'b' ? String(m).padStart(2, '0') : String(m)) + ':' + String(sec).padStart(2, '0');
+    clock.textContent = (AB_VARIANT === 'b' || EAR ? String(m).padStart(2, '0') : String(m)) + ':' + String(sec).padStart(2, '0');
     setTimeout(tick, 1000 - (Date.now() % 1000));
   };
   tick();
@@ -1633,6 +1638,10 @@ function abView() {
 
 document.addEventListener('DOMContentLoaded', async () => {
   startTimer();
+  if (EAR && LOCAL_CUR === 'gbp') {
+    var _st = document.getElementById('ec-ship-title'); if (_st) _st.textContent = 'Fast Shipping From The UK';
+    var _sd = document.getElementById('ec-ship-desc'); if (_sd) _sd.textContent = 'Your order ships FREE from our U.K. warehouse and arrives in 2–4 days. Fast, reliable delivery you can trust.';
+  }
   abView();
   await loadConfig();
   fillCountries($('#country'));
@@ -2065,7 +2074,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setTimeout(updateAmounts, 0);
       }
       const tb = document.getElementById('jj-timer');
-      if (tb) {
+      if (tb && !EAR) {
         const sv = tb.querySelector('svg');
         if (sv) sv.outerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#5A2A22" stroke-width="1.6"/><path d="M12 11v6" stroke="#5A2A22" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.1" fill="#5A2A22"/></svg>';
         const tt = document.getElementById('jj-timer-text');

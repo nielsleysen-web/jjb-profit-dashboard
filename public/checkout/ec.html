@@ -152,6 +152,9 @@ section{margin-top:18px}
 .ec-x{margin:0}.ec-zone{display:none;border-radius:10px;overflow:hidden;margin-top:16px}.ec-zone.has-img{display:block}.ec-zone img{display:block;width:100%;height:auto}
 .ec-txt{font-size:14px;line-height:1.55;color:#2C3A40;margin-top:12px;text-align:center}.ec-txt:empty{display:none}
 .sub-terms,.sub-terms.legal{text-align:center;margin-top:12px}
+/* reserveringstimer (low-stock look) */
+#jj-timer.jj-timer{display:flex!important;align-items:center;justify-content:center;gap:9px;background:#FDF1F0;color:#2C3A40;border:1px solid #F3D9D5;border-radius:12px;margin:12px 16px 0;padding:11px 14px;font-size:14px;font-weight:700;text-align:center}
+#jj-timer.jj-timer svg{display:block!important;width:18px;height:18px;flex:none;color:#D23B36}
 /* stap-wissel */
 body.ec[data-step="1"] .ec-s2{display:none!important}
 body.ec[data-step="2"] .ec-s1{display:none!important}
@@ -179,10 +182,9 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
   <div class="st s1 on" id="ec-st1"><i>1</i><span id="ec-l-st1">SHIPPING</span></div>
   <div class="st s2" id="ec-st2"><i>2</i><span id="ec-l-st2">COMPLETE ORDER</span></div>
 </div>
-<div class="ec-res">Your order reservation has expired, order now before the offer is taken</div>
-<div class="jj-timer ec-hide" id="jj-timer">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
-  <span id="jj-timer-text">Due to high demand, your order is reserved for: <b id="jj-timer-clock">7:00</b> minutes</span>
+<div class="jj-timer" id="jj-timer">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5" stroke-linecap="round"/><circle cx="12" cy="16.6" r="0.9" fill="currentColor" stroke="none"/></svg>
+  <span id="jj-timer-text">Low Stock: Your Cart Is Reserved for <b id="jj-timer-clock">10:00</b></span>
 </div>
 
 <!-- nodig voor checkout.js, niet zichtbaar in dit ontwerp -->
@@ -384,7 +386,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
             <li><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="21" width="30" height="22" rx="3"/><path d="M15 21v-6a9 9 0 0 1 18 0v6"/><circle cx="24" cy="30.500" r="2.200"/><path d="M24 32.700v4"/></svg>
               <div><b>100% Secure Payment &amp; Privacy</b><span>Your payment and personal information are fully protected with bank-level encryption. No unauthorized charges, ever. Your privacy is guaranteed.</span></div></li>
             <li><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13h23v20H5zM28 19h9l6 7v7H28z"/><circle cx="13" cy="35" r="4" fill="#fff"/><circle cx="35" cy="35" r="4" fill="#fff"/></svg>
-              <div><b>Fast Shipping From The USA</b><span>Your order ships FREE from our U.S. warehouse and arrives in 3–5 days. Fast, reliable delivery you can trust.</span></div></li>
+              <div><b id="ec-ship-title">Fast Shipping From The USA</b><span id="ec-ship-desc">Your order ships FREE from our U.S. warehouse and arrives in 3–5 days. Fast, reliable delivery you can trust.</span></div></li>
           </ul>
         </div>
         <div class="ec-x"><div class="ed-img ec-zone" id="ec-z5"></div><div class="ed-more ec-zone" id="ec-z5b"></div><div class="ed-more ec-zone" id="ec-z5c"></div><div class="ed-more ec-zone" id="ec-z5d"></div><div class="ec-txt" id="ec-t5"></div></div>
@@ -438,7 +440,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
   </div>
 </template>
 
-<script src="/checkout/assets/checkout.js?v=93"></script>
+<script src="/checkout/assets/checkout.js?v=94"></script>
 <script>
 /* Stappen + aanbiedingen (bovenop checkout.js) */
 (function () {
