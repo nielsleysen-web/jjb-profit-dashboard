@@ -17,6 +17,9 @@
     },
     "pages/api/attribution.js": {
       "maxDuration": 120
+    },
+    "pages/api/daily-metrics.js": {
+      "maxDuration": 120
     }
   },
   "crons": [
@@ -31,6 +34,10 @@
     {
       "path": "/api/stripe/dunning",
       "schedule": "5 9,13,17 * * *"
+    },
+    {
+      "path": "/api/daily-metrics",
+      "schedule": "30 5 * * *"
     }
   ]
 }
