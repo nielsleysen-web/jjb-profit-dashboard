@@ -353,6 +353,14 @@ const PACKS_EARCARE = {
   2: { label: '2x Ear Care Drops', amount: 3995, compare: 12000, save: 8005, savePct: 67, img: ECA + 'ec-2.webp', gifts: [] },
   3: { label: '3x Ear Care Drops', amount: 4995, compare: 18000, save: 13005, savePct: 72, img: ECA + 'ec-3.webp', gifts: [] },
 };
+// Offer F (preview via ?o=f): 1x / Buy 2 Get 1 FREE (3 flesjes) / Buy 3 Get 2 FREE (5 flesjes). Bedragen = lib/checkout.js
+const EAR_F = EAR && (new URLSearchParams(location.search).get('o') || '').toLowerCase() === 'f';
+const ECF = '/checkout/assets/';
+const PACKS_EARCARE_F = {
+  1: { label: '1x Ear Care Drops', amount: 2995, compare: 6000, save: 3005, savePct: 50, img: ECF + 'ec-f-1.webp', gifts: [] },
+  3: { label: 'Buy 2 Get 1 FREE (3 bottles)', amount: 4995, compare: 18000, save: 13005, savePct: 72, img: ECF + 'ec-f-3.webp', gifts: [] },
+  5: { label: 'Buy 3 Get 2 FREE (5 bottles)', amount: 5995, compare: 30000, save: 24005, savePct: 80, img: ECF + 'ec-f-5.webp', gifts: [] },
+};
 const SPA = 'https://shop.getjustjenny.com/smoothpatches/assets/';
 const SP_EBOOK = { name: 'Principles of Skin Health E-Guide', sub: 'Free gift with your order', value: 990, img: SPA + 'gift-book.webp' };
 const SP_SECRET = { name: 'Secret Gift', sub: 'Free gift with your order', value: 2499, img: SPA + 'gift-secret.webp' };
@@ -362,7 +370,7 @@ const PACKS_SMOOTHPATCHES = {
   3: { label: '2x MicroNeedle Skin Patches', amount: 3995, compare: 11600, save: 7605, savePct: 66, img: SPA + 'offer-2.webp', gifts: [SP_EBOOK, SP_SECRET] },
   5: { label: '3x MicroNeedle Skin Patches', amount: 5995, compare: 17400, save: 11405, savePct: 66, img: SPA + 'offer-3.webp', gifts: [SP_EBOOK, SP_SECRET, SP_XL] },
 };
-const PACKS = EAR ? PACKS_EARCARE : PRODUCT_KEY === 'glutathione' ? PACKS_GLUTATHIONE : PRODUCT_KEY === 'smoothpatches' ? PACKS_SMOOTHPATCHES : PRODUCT_KEY === 'hemorrhoidsb' ? PACKS_HEMORRHOIDS_B : PRODUCT_KEY === 'hemorrhoids' ? PACKS_HEMORRHOIDS : PRODUCT_KEY === 'cayenne' ? PACKS_CAYENNE : PRODUCT_KEY === 'sageleaf' ? PACKS_SAGELEAF : PRODUCT_KEY === 'pumpkinoil' ? PACKS_PUMPKINOIL : PRODUCT_KEY === 'ceylon' ? PACKS_CEYLON : PRODUCT_KEY === 'lubrisense' ? PACKS_LUBRISENSE : PRODUCT_KEY === 'magnesium' ? PACKS_MAGNESIUM : PRODUCT_KEY === 'emorroidi' ? PACKS_EMORROIDI : PRODUCT_KEY === 'urinapatches' ? PACKS_URINAPATCHES : PRODUCT_KEY === 'pumpkinseed' ? PACKS_PUMPKINSEED : PACKS_NEUROTONE;
+const PACKS = EAR ? (EAR_F ? PACKS_EARCARE_F : PACKS_EARCARE) : PRODUCT_KEY === 'glutathione' ? PACKS_GLUTATHIONE : PRODUCT_KEY === 'smoothpatches' ? PACKS_SMOOTHPATCHES : PRODUCT_KEY === 'hemorrhoidsb' ? PACKS_HEMORRHOIDS_B : PRODUCT_KEY === 'hemorrhoids' ? PACKS_HEMORRHOIDS : PRODUCT_KEY === 'cayenne' ? PACKS_CAYENNE : PRODUCT_KEY === 'sageleaf' ? PACKS_SAGELEAF : PRODUCT_KEY === 'pumpkinoil' ? PACKS_PUMPKINOIL : PRODUCT_KEY === 'ceylon' ? PACKS_CEYLON : PRODUCT_KEY === 'lubrisense' ? PACKS_LUBRISENSE : PRODUCT_KEY === 'magnesium' ? PACKS_MAGNESIUM : PRODUCT_KEY === 'emorroidi' ? PACKS_EMORROIDI : PRODUCT_KEY === 'urinapatches' ? PACKS_URINAPATCHES : PRODUCT_KEY === 'pumpkinseed' ? PACKS_PUMPKINSEED : PACKS_NEUROTONE;
 // Verzendopties — moeten gelijk zijn aan SHIPPING in lib/checkout.js
 const SHIP = {
   free:    { cents: 0,   title: T.shipFree },
@@ -383,7 +391,7 @@ const TRACK_KEYS = ['ad_id','adset_id','campaign_id','fbclid','fbc','fbp','vid',
 const PLANS = CONFIG.PAYPAL_PLANS;
 const params = new URLSearchParams(location.search);
 const _pk = params.get('b') || params.get('pack') || params.get('bundle');
-let pack = PACKS[_pk] ? _pk : (EAR ? '2' : '3'); // variant C (c.html) wisselt de bundel op de pagina, zie setPack()
+let pack = PACKS[_pk] ? _pk : (EAR ? (EAR_F ? '3' : '2') : '3'); // variant C (c.html) wisselt de bundel op de pagina, zie setPack()
 let P = PACKS[pack];
 
 // InitiateCheckout fires ONCE, from the DOMContentLoaded handler below, with a
