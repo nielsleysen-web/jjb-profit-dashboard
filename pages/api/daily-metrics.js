@@ -16,6 +16,7 @@
 //   GET  ?setup=1                   → kopregel, kolombreedtes en kleuren (targets) opnieuw zetten
 
 import crypto from "crypto";
+import axios from "axios";
 import { fetchMetaData, fetchShopifyOrders, readCampaignLinks, productKeywords, normalize, productBaseTitle, localDateStr, shiftDays, prepareFx, readStore, writeStore } from "./dashboard";
 import { toUSD } from "../../lib/fx";
 import { upsertRows, sheetsBatchUpdate, tabId, conditionalRuleCount, sheetLocale, clearRows } from "../../lib/gsheets";
@@ -120,6 +121,51 @@ async function countRules(sheetId, id) {
   try { return await conditionalRuleCount(sheetId, id); } catch { return 0; }
 }
 
+/* ---- dagelijkse mail (Resend) ---- */
+const REPORT_TO = process.env.DAILY_METRICS_EMAIL || "nielsleysen@gmail.com";
+const esc = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// Zelfde kleuren als in de sheet
+function tone(h, v) {
+  if (typeof v !== "number") return null;
+  if (LOW_GOOD[h]) { const [t, m] = LOW_GOOD[h]; return v < t ? "g" : v <= m ? "o" : "r"; }
+  if (HIGH_GOOD[h]) { const [t, m, strict] = HIGH_GOOD[h]; return (strict ? v > t : v >= t) ? "g" : v >= m ? "o" : "r"; }
+  return null;
+}
+async function sendReport(day, rows, sheetId) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return { sent: false, reason: "RESEND_API_KEY not set" };
+  const from = process.env.INVITE_FROM_EMAIL || "Just Jenny Operations <onboarding@resend.dev>";
+  const show = ["CPC $", "CTR %", "CPM $", "AOV $", "CVR %", "ROAS", "Revenue $", "Ad spend $", "Orders"];
+  const bg = { g: "#c9ebd1", o: "#ffe5bf", r: "#facccc" };
+  const fmt = (h, v) => (v === "" || v == null ? "—" : h.endsWith("%") ? `${String(v).replace(".", ",")}%` : h.endsWith("$") ? `$${Number(v).toFixed(2).replace(".", ",")}` : String(v).replace(".", ","));
+  const body = rows.map((r) => `<tr><td style="padding:8px 10px;border-bottom:1px solid #eceef2;font-weight:700">${esc(r[2])}</td>${show.map((h) => {
+    const v = r[HEADER.indexOf(h)], t = tone(h, v);
+    return `<td style="padding:8px 10px;border-bottom:1px solid #eceef2;text-align:right;white-space:nowrap;${t ? `background:${bg[t]};` : ""}">${esc(fmt(h, v))}</td>`;
+  }).join("")}</tr>`).join("");
+  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/edit`;
+  const html = `<!DOCTYPE html><html><body style="margin:0;background:#f7f8fa;font-family:Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#14161a">
+  <div style="max-width:760px;margin:0 auto;padding:24px 12px">
+    <div style="background:#fff;border:1px solid #eceef2;border-radius:14px;padding:24px">
+      <div style="font-size:13px;color:#5a6068">Daily ad metrics · Miami day</div>
+      <div style="font-size:22px;font-weight:700;margin:2px 0 16px">${esc(day)}: Neurotone / Ear Care</div>
+      <div style="overflow-x:auto"><table cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:13px;width:100%">
+        <tr>${["Product", ...show].map((h) => `<th style="padding:8px 10px;border-bottom:2px solid #14161a;text-align:${h === "Product" ? "left" : "right"};white-space:nowrap">${esc(h)}</th>`).join("")}</tr>
+        ${body}
+      </table></div>
+      <p style="font-size:12px;color:#5a6068;margin:16px 0 0">Green / orange / red use the targets: CPC &lt; $1.00 / ≤ $1.10, AOV ≥ $40 / ≥ $35, CVR ≥ 4% / ≥ 3%, ROAS &gt; 1.2 / ≥ 1.0, CPM &lt; $90 / ≤ $100.</p>
+      <p style="margin:18px 0 0"><a href="${url}" style="display:inline-block;background:#14161a;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:11px 18px;border-radius:9px">Open the sheet</a></p>
+    </div>
+  </div></body></html>`;
+  try {
+    await axios.post("https://api.resend.com/emails", { from, to: [REPORT_TO], subject: `Daily ad metrics ${day}: Neurotone / Ear Care`, html }, { headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, timeout: 15000 });
+    return { sent: true, to: REPORT_TO };
+  } catch (e) {
+    const msg = e.response?.data?.message || e.response?.data?.error?.message || e.message;
+    console.error("daily-metrics mail:", msg);
+    return { sent: false, reason: String(msg).slice(0, 200) };
+  }
+}
+
 async function setupSheet(sheetId) {
   const id = await tabId(sheetId, TAB);
   if (id == null) return { ok: false, error: "tab not found" };
@@ -210,6 +256,12 @@ export default async function handler(req, res) {
     if (q.dry || !sheetId) return res.status(200).json({ ok: true, dry: true, from, to, fx, header: HEADER, rows, sheetId: sheetId || null });
     const out = await upsertRows(sheetId, rows, { tab: TAB, header: HEADER });
     if (out.createdTab || q.reset) out.setup = await setupSheet(sheetId).catch((e) => ({ ok: false, error: e.response?.data?.error?.message || e.message }));
+    // Mail na de nachtelijke run (1x per dag) of op vraag van de admin (?mail=1): cijfers van de laatste dag
+    if ((fromCron && cfg.lastMailed !== to) || (admin && q.mail)) {
+      const dayRows = rows.filter((r) => r[1] === to);
+      out.mail = dayRows.length ? await sendReport(to, dayRows, sheetId) : { sent: false, reason: "no data for " + to };
+      if (out.mail.sent && fromCron) await writeStore("daily-metrics", { ...cfg, lastMailed: to }).catch(() => {});
+    }
     return res.status(200).json({ ok: true, from, to, rows: rows.length, ...out });
   } catch (e) {
     console.error("daily-metrics:", e.response?.data?.error?.message || e.message);
