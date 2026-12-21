@@ -28,7 +28,7 @@ const HEADER = ["Key", "Date (Miami)", "Product", "CPC $", "CTR %", "CPM $", "AO
 // Hoger is beter: groen vanaf eerste grens, oranje vanaf tweede, rood eronder.
 // CPM en CTR samen bepalen de CPC (CPC = CPM ÷ (10 × CTR%)); grenzen op de eerste Ear Care-dagen (CTR ±9%, CPM ±$90)
 const LOW_GOOD = { "CPC $": [1.0, 1.1], "CPM $": [90, 100] };
-const HIGH_GOOD = { "AOV $": [40, 35], "CVR %": [4, 3], "CTR %": [9, 8], "ROAS": [1.6, 1.0] };
+const HIGH_GOOD = { "AOV $": [40, 35], "CVR %": [4, 3], "ROAS": [1.6, 1.0] }; // CTR bewust zonder kleur (Niels, 21/12)
 
 const SESSION_SECRET = process.env.SESSION_SECRET || process.env.SHOPIFY_CLIENT_SECRET || "";
 function getSession(req) {
