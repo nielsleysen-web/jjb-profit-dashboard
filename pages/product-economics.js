@@ -128,6 +128,8 @@ export default function ProductEconomics() {
     setLinkBusy(false);
   };
   const fmtEur = (v) => new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(v || 0);
+  // Ad spend uit het dashboard staat in dollar (kostprijzen hieronder blijven in euro, zoals in Shopify)
+  const fmtUsd = (v) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(v || 0);
 
   const startEdit = (product) => {
     const values = {};
@@ -222,7 +224,7 @@ export default function ProductEconomics() {
           {unmatchedCampaigns.map((c) => (
             <div key={c.name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", padding: "5px 0", borderTop: "1px solid #fde68a", fontSize: "12px" }}>
               <span style={{ color: "#78350f", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
-              <span style={{ color: "#92400e", fontWeight: 700, flexShrink: 0 }}>{fmtEur(c.spend)}</span>
+              <span style={{ color: "#92400e", fontWeight: 700, flexShrink: 0 }}>{fmtUsd(c.spend)}</span>
             </div>
           ))}
         </div>
@@ -346,7 +348,7 @@ export default function ProductEconomics() {
                 {unmatchedCampaigns.map((c) => (
                   <div key={c.name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", padding: "7px 10px", background: "#f8fafc", border: "1px solid #eef0f3", borderRadius: "9px", marginBottom: "6px" }}>
                     <span style={{ fontSize: "12px", color: "#334155", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
-                    <span style={{ fontSize: "12px", color: "#8a92a3", flexShrink: 0 }}>{fmtEur(c.spend)}</span>
+                    <span style={{ fontSize: "12px", color: "#8a92a3", flexShrink: 0 }}>{fmtUsd(c.spend)}</span>
                     <button
                       onClick={() => setAliasDraft([...new Set([...aliasDraft, c.name])])}
                       style={{ ...btnPrimary, padding: "4px 10px", fontSize: "11px", flexShrink: 0 }}

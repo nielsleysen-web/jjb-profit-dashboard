@@ -155,9 +155,9 @@ export default function Dashboard() {
     return () => clearInterval(id);
   }, []);
 
-  const currency = (data && data.currency) || "EUR";
-  const money = (v) => new Intl.NumberFormat("en-IE", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0);
-  const moneyShort = (v) => new Intl.NumberFormat("en-IE", { style: "currency", currency, maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 }).format(v || 0);
+  const currency = (data && data.currency) || "USD";
+  const money = (v) => new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0);
+  const moneyShort = (v) => new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 }).format(v || 0);
 
   if (loading && !data)
     return <div style={{ background: C.bg, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: C.ink3, fontFamily: "Inter, system-ui, sans-serif" }}>Loading…</div>;
@@ -232,7 +232,7 @@ export default function Dashboard() {
   const attention = [
     ...metaErrors.map((e) => ({ tone: "red", title: "Meta ad account error", text: /^\d+$/.test(e.id) ? `act_${e.id}: ${e.message}` : e.message })),
     ...(noSpend ? [{ tone: "amber", title: "No Meta ad spend found", text: `None of the ${metaAccs.length} ad accounts the dashboard can see has spend in this period. Add the ad account you advertise from to the "jjbdashboard" system user in Business Manager — it is picked up automatically.` }] : []),
-    ...((data.missingCogs || []).length ? [{ tone: "amber", title: `${data.missingCogs.length} product${data.missingCogs.length > 1 ? "s" : ""} sold without cost price`, text: `${data.missingCogs.slice(0, 3).map((m) => `${m.name} (${m.units}×)`).join(", ")}${data.missingCogs.length > 3 ? "…" : ""} — COGS counted as €0`, href: "/product-economics" }] : []),
+    ...((data.missingCogs || []).length ? [{ tone: "amber", title: `${data.missingCogs.length} product${data.missingCogs.length > 1 ? "s" : ""} sold without cost price`, text: `${data.missingCogs.slice(0, 3).map((m) => `${m.name} (${m.units}×)`).join(", ")}${data.missingCogs.length > 3 ? "…" : ""} — COGS counted as ${money(0)}`, href: "/product-economics" }] : []),
     ...(data.isAdmin && (data.unmatchedCampaigns || []).length
       ? [{ tone: "amber", title: `${data.unmatchedCampaigns.length} campaign${data.unmatchedCampaigns.length > 1 ? "s" : ""} not linked to a product`, text: `${money(data.unmatchedCampaigns.reduce((s, c) => s + c.spend, 0))} spend without a product`, href: "/product-economics" }]
       : []),

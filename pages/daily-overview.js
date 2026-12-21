@@ -65,7 +65,7 @@ export default function DailyOverview() {
   }, [dateRange]);
 
   const fmt = (v) =>
-    new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(v || 0);
+    new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(v || 0); // dashboard-API geeft dollars
 
   const dateLabel = (dateStr) =>
     new Date(`${dateStr}T12:00:00Z`).toLocaleDateString("en-GB", {
