@@ -498,7 +498,13 @@ async function fetchMetaData(dateFrom, dateTo) {
   const ue = metaAccountsCache.errors?.user;
   if (ue) accountsData["personal-token"] = { spend: 0, error: true, code: ue.code, message: ue.code === 190 ? "Your personal Meta token (META_USER_TOKEN) has expired — create a new one in the Graph API Explorer and replace it in Vercel." : `Personal Meta token: ${String(ue.message).slice(0, 160)}` };
   const me = metaAccountsCache.errors?.main;
-  const result = { dailySpend, campaignSpend, accountsData };
+  // Diagnose (zonder tokens): welke token is ingesteld en hoeveel accounts ziet hij
+  const seen = (label) => (metaAccountsCache.list || []).filter((a) => a.token === label).map((a) => `${a.name || a.id} (${a.status === 1 ? "active" : "status " + a.status})`);
+  const tokenStatus = {
+    main: { set: !!mainToken, accounts: seen("main"), error: metaAccountsCache.errors?.main?.message || null },
+    user: { set: !!userToken, accounts: seen("user"), error: metaAccountsCache.errors?.user?.message || null },
+  };
+  const result = { dailySpend, campaignSpend, accountsData, tokenStatus };
   metaDataCache = { key: cacheKey, at: Date.now(), data: result };
   return result;
 }
@@ -879,6 +885,7 @@ function buildDashboard(orders, meta, { dateFrom, dateTo, prevFrom, prevTo, alia
     products,
     unmatchedCampaigns,
     metaAccounts: meta.accountsData,
+    metaTokens: meta.tokenStatus || null,
     missingCogs: Object.entries(cur.missingCogs || {}).map(([name, units]) => ({ name, units })).sort((a, b) => b.units - a.units),
     // Waarden van de vorige periode (zelfde tijdstip bij Today) — voor "Previous" op de kaarten
     previous: {
