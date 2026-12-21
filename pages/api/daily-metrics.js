@@ -114,7 +114,9 @@ async function computeDays(from, to) {
     }
     if (list.length > 1) rows.push(line("TOTAL", total)); // dagen zonder activiteit krijgen geen rij
   }
-  return { rows, fx: FX };
+  // Meta-fout (token verlopen, account onbereikbaar)? Dan zijn de Meta-cijfers onvolledig
+  const metaErrors = Object.entries(meta.accountsData || {}).filter(([, a]) => a?.error).map(([id, a]) => `${a.name || id}: ${a.message || "error"}`);
+  return { rows, fx: FX, metaErrors };
 }
 
 async function countRules(sheetId, id) {
@@ -252,7 +254,12 @@ export default async function handler(req, res) {
       return res.status(200).json(await setupSheet(sheetId));
     }
 
-    const { rows, fx } = await computeDays(from, to);
+    const { rows, fx, metaErrors } = await computeDays(from, to);
+    // Nooit goede cijfers overschrijven met nullen: bij een Meta-fout niets wegschrijven (tenzij ?force=1)
+    if (metaErrors.length && !q.dry && !q.force) {
+      console.error("daily-metrics: Meta error, nothing written:", metaErrors.join(" | "));
+      return res.status(200).json({ ok: false, written: false, error: "Meta data incomplete — nothing written", metaErrors, from, to });
+    }
     if (q.dry || !sheetId) return res.status(200).json({ ok: true, dry: true, from, to, fx, header: HEADER, rows, sheetId: sheetId || null });
     const out = await upsertRows(sheetId, rows, { tab: TAB, header: HEADER });
     if (out.createdTab || q.reset) out.setup = await setupSheet(sheetId).catch((e) => ({ ok: false, error: e.response?.data?.error?.message || e.message }));
