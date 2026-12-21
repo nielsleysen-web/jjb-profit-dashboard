@@ -46,6 +46,17 @@ const HEMO = PRODUCT_KEY === 'hemorrhoids' || PRODUCT_KEY === 'hemorrhoidsb'; //
 const SKP = PRODUCT_KEY === 'smoothpatches'; // MicroNeedle Skin Patches (teal)
 const GLU = PRODUCT_KEY === 'glutathione'; // Glutathione Strips (bordeaux)
 const EAR = PRODUCT_KEY === 'earcare'; // Ear Care Drops (2 stappen, eenmalig)
+/* A/B-test offers Ear Care (middleware.js zet cookie jj_ec_ab = a/b): B = offer F (1x / Buy 2 Get 1 FREE / Buy 3 Get 2 FREE).
+   ?o=f (of ?o=b) / ?o=a dwingt B / A af. EAR_AB = 'ea' / 'eb' (→ Shopify-tag checkout-ab-ea / -eb), leeg = niet in de test. */
+const EAR_AB = (() => {
+  if (!EAR) return '';
+  const o = (new URLSearchParams(location.search).get('o') || '').toLowerCase();
+  if (o === 'f' || o === 'b') return 'eb';
+  if (o === 'a') return 'ea';
+  const m = document.cookie.match(/(?:^|;\s*)jj_ec_ab=(a|b)(?:;|$)/);
+  return m ? 'e' + m[1] : '';
+})();
+const EAR_F = EAR_AB === 'eb';
 /* A/B-test 3D Secure: de aparte links checkout.getjustjenny.com/3ds, /lubrisense/3ds, /magnesium/3ds en /emorroidi/3ds
    (of ?ab=3ds) → debit- en prepaidkaarten krijgen bij de eerste betaling een verplichte 3DS-bevestiging.
    De gewone links werken exact zoals voorheen. */
@@ -95,6 +106,7 @@ const T = IS_US ? {
    B (b.html, <body data-ab="b">) en zet cookie jj_ab. De variant gaat mee naar Stripe/PayPal → Shopify-tag
    checkout-ab-a / checkout-ab-b; paginaweergaven via /api/checkout/ab-view. Leeg = niet in de test. */
 const AB_VARIANT = (() => {
+  if (EAR) return EAR_AB; // Ear Care: A/B-test offers ('ea' / 'eb')
   if (document.body && (document.body.dataset.ab === 'b' || document.body.dataset.ab === 'c')) return document.body.dataset.ab; // c = checkout A + 3 offers (c.html)
   if (PRODUCT_KEY !== 'neurotone' || TDS_VARIANT) return '';
   const m = document.cookie.match(/(?:^|;\s*)jj_ab=(a|b)(?:;|$)/);
@@ -353,8 +365,7 @@ const PACKS_EARCARE = {
   2: { label: '2x Ear Care Drops', amount: 3995, compare: 12000, save: 8005, savePct: 67, img: ECA + 'ec-2.webp', gifts: [] },
   3: { label: '3x Ear Care Drops', amount: 4995, compare: 18000, save: 13005, savePct: 72, img: ECA + 'ec-3.webp', gifts: [] },
 };
-// Offer F (preview via ?o=f): 1x / Buy 2 Get 1 FREE (3 flesjes) / Buy 3 Get 2 FREE (5 flesjes). Bedragen = lib/checkout.js
-const EAR_F = EAR && (new URLSearchParams(location.search).get('o') || '').toLowerCase() === 'f';
+// Offer F (variant B van de A/B-test, zie EAR_AB): 1x / Buy 2 Get 1 FREE (3 flesjes) / Buy 3 Get 2 FREE (5 flesjes). Bedragen = lib/checkout.js
 const ECF = '/checkout/assets/';
 const PACKS_EARCARE_F = {
   1: { label: '1x Ear Care Drops', amount: 2995, compare: 6000, save: 3005, savePct: 50, img: ECF + 'ec-f-1.webp', gifts: [] },
@@ -1616,7 +1627,7 @@ function setPack(k) {
 
 // A/B-test: één weergave per variant per sessie tellen (noemer voor de conversie)
 function abView() {
-  if (!AB_VARIANT) return;
+  if (!AB_VARIANT || EAR) return; // Ear Care telt zijn bezoeken per variant via /api/checkout-visit
   try {
     const k = 'jj_ab_view_' + AB_VARIANT;
     if (sessionStorage.getItem(k)) return;
@@ -1640,7 +1651,7 @@ function abView() {
     if (src && fp) src += '/' + fp;
     if (!src && document.referrer) { try { src = new URL(document.referrer).host; } catch (e) {} }
     if (src === location.host) src = '';
-    fetch('/api/checkout-visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p: PRODUCT_KEY, src: src, u: u }), keepalive: true }).catch(function () {});
+    fetch('/api/checkout-visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p: PRODUCT_KEY, src: src, u: u, ...(EAR_AB ? { v: EAR_AB } : {}) }), keepalive: true }).catch(function () {});
   } catch (e) {}
 })();
 
