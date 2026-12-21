@@ -3,6 +3,8 @@
 // Land komt van Vercel (x-vercel-ip-country). Dag = kalenderdag in Miami/New York (America/New_York).
 // Redis (Upstash): cv:{dag} (hash)  veld "{product}|{land}|{bron}" = paginaweergaven
 //                  cvu:{dag} (hash) zelfde veld                  = unieke bezoekers (per browser per dag)
+//                  cvab:{dag} / cvabu:{dag} (hash) veld "{product}|{variant}" = weergaven / unieke bezoekers per A/B-variant
+//                  (v = "ea" / "eb": A/B-test offers Ear Care, zie middleware.js en /api/checkout-tests)
 
 const R_URL = process.env.UPSTASH_REDIS_REST_URL;
 const R_TOK = process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -27,6 +29,11 @@ export default async function handler(req, res) {
     const f = `${p}|${c}|${src}`;
     const cmds = [["HINCRBY", `cv:${d}`, f, 1], ["EXPIRE", `cv:${d}`, TTL]];
     if (b?.u) cmds.push(["HINCRBY", `cvu:${d}`, f, 1], ["EXPIRE", `cvu:${d}`, TTL]);
+    const v = String(b?.v || "");
+    if (["ea", "eb"].includes(v)) {
+      cmds.push(["HINCRBY", `cvab:${d}`, `${p}|${v}`, 1], ["EXPIRE", `cvab:${d}`, TTL]);
+      if (b?.u) cmds.push(["HINCRBY", `cvabu:${d}`, `${p}|${v}`, 1], ["EXPIRE", `cvabu:${d}`, TTL]);
+    }
     const r = await fetch(`${R_URL}/pipeline`, { method: "POST", headers: { Authorization: `Bearer ${R_TOK}`, "Content-Type": "application/json" }, body: JSON.stringify(cmds) });
     return res.status(200).json({ ok: r.ok });
   } catch {
