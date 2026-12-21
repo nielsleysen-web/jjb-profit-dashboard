@@ -16,12 +16,14 @@
 import crypto from "crypto";
 import { fetchMetaData, fetchShopifyOrders, readCampaignLinks, productKeywords, normalize, productBaseTitle, localDateStr, shiftDays, prepareFx, readStore, writeStore } from "./dashboard";
 import { toUSD } from "../../lib/fx";
-import { upsertRows, sheetsBatchUpdate, tabId } from "../../lib/gsheets";
+import { upsertRows, sheetsBatchUpdate, tabId, conditionalRuleCount } from "../../lib/gsheets";
 
 const TAB = "Daily";
 const HEADER = ["Key", "Date (Miami)", "Product", "CPC $", "CTR %", "CPM $", "AOV $", "CVR %", "ROAS", "Revenue $", "Ad spend $", "Orders", "Link clicks", "Impressions"];
-// Targets (Ear Care-offer, 21/12): groen = target, oranje = minimum, rood = eronder
-const TARGETS = { cpc: [1.0, 1.1], cvr: [4, 3.5], aov: [45, 42], roas: [1.8, 1.34] };
+// Kleuren (Niels, 21/12). Lager is beter: groen < eerste grens, oranje t/m tweede, rood erboven.
+// Hoger is beter: groen vanaf eerste grens, oranje vanaf tweede, rood eronder.
+const LOW_GOOD = { "CPC $": [1.0, 1.1], "CPM $": [12, 14] };
+const HIGH_GOOD = { "AOV $": [40, 35], "CVR %": [4, 3], "CTR %": [1.2, 1.0], "ROAS": [1.6, 1.0] };
 
 const SESSION_SECRET = process.env.SESSION_SECRET || process.env.SHOPIFY_CLIENT_SECRET || "";
 function getSession(req) {
@@ -106,6 +108,10 @@ async function computeDays(from, to) {
   return { rows, fx: FX };
 }
 
+async function countRules(sheetId, id) {
+  try { return await conditionalRuleCount(sheetId, id); } catch { return 0; }
+}
+
 async function setupSheet(sheetId) {
   const id = await tabId(sheetId, TAB);
   if (id == null) return { ok: false, error: "tab not found" };
@@ -122,8 +128,8 @@ async function setupSheet(sheetId) {
   const G = { red: 0.79, green: 0.92, blue: 0.82 }, O = { red: 1, green: 0.9, blue: 0.75 }, R = { red: 0.98, green: 0.8, blue: 0.8 };
   const L = (h) => String.fromCharCode(65 + colIdx(h)); // kolomletter (A–N)
   const lowGood = (h, [t, m]) => [
-    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2<=${t})`, G],
-    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2>${t},${L(h)}2<=${m})`, O],
+    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2<${t})`, G],
+    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2>=${t},${L(h)}2<=${m})`, O],
     [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2>${m})`, R],
   ];
   const highGood = (h, [t, m]) => [
@@ -131,9 +137,11 @@ async function setupSheet(sheetId) {
     [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2<${t},${L(h)}2>=${m})`, O],
     [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2<${m})`, R],
   ];
-  const rules = [...lowGood("CPC $", TARGETS.cpc), ...highGood("CVR %", TARGETS.cvr), ...highGood("AOV $", TARGETS.aov), ...highGood("ROAS", TARGETS.roas)];
+  const rules = [...Object.entries(LOW_GOOD).flatMap(([h, v]) => lowGood(h, v)), ...Object.entries(HIGH_GOOD).flatMap(([h, v]) => highGood(h, v))];
   const fmt = (h, pattern) => ({ repeatCell: { range: { sheetId: id, startRowIndex: 1, startColumnIndex: colIdx(h), endColumnIndex: colIdx(h) + 1 }, cell: { userEnteredFormat: { numberFormat: { type: "NUMBER", pattern } } }, fields: "userEnteredFormat.numberFormat" } });
+  const existing = await countRules(sheetId, id);
   const requests = [
+    ...Array.from({ length: existing }, () => ({ deleteConditionalFormatRule: { sheetId: id, index: 0 } })),
     { updateSheetProperties: { properties: { sheetId: id, gridProperties: { frozenRowCount: 1, frozenColumnCount: 3 } }, fields: "gridProperties.frozenRowCount,gridProperties.frozenColumnCount" } },
     { repeatCell: { range: { sheetId: id, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true }, backgroundColor: { red: 0.93, green: 0.94, blue: 0.95 } } }, fields: "userEnteredFormat(textFormat,backgroundColor)" } },
     { updateDimensionProperties: { range: { sheetId: id, dimension: "COLUMNS", startIndex: 0, endIndex: 1 }, properties: { hiddenByUser: true }, fields: "hiddenByUser" } },
