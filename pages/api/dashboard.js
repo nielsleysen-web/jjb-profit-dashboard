@@ -425,8 +425,11 @@ async function fetchMetaData(dateFrom, dateTo) {
     }
     metaAccountsCache = { at: Date.now(), list, errors };
   }
+  // Accounts die niet van ons zijn (gedeelde/gehuurde accounts van anderen) nooit meetellen.
+  // Op naam of ID; extra via META_EXCLUDE_ACCOUNTS (komma-gescheiden) in Vercel.
+  const excluded = new Set(["TL-B-11-1058", ...String(process.env.META_EXCLUDE_ACCOUNTS || "").split(",").map((x) => x.trim()).filter(Boolean)]);
   for (const a of metaAccountsCache.list) {
-    if (a.status !== 1 || tokenFor[a.id]) continue;
+    if (a.status !== 1 || tokenFor[a.id] || excluded.has(a.id) || excluded.has(a.name)) continue;
     tokenFor[a.id] = a.token === "user" ? userToken : mainToken;
     accountIds.push(a.id);
   }
