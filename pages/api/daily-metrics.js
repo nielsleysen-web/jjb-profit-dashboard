@@ -18,9 +18,11 @@
 import crypto from "crypto";
 import { fetchMetaData, fetchShopifyOrders, readCampaignLinks, productKeywords, normalize, productBaseTitle, localDateStr, shiftDays, prepareFx, readStore, writeStore } from "./dashboard";
 import { toUSD } from "../../lib/fx";
-import { upsertRows, sheetsBatchUpdate, tabId, conditionalRuleCount } from "../../lib/gsheets";
+import { upsertRows, sheetsBatchUpdate, tabId, conditionalRuleCount, sheetLocale, clearRows } from "../../lib/gsheets";
 
 const TAB = "Daily";
+// Alleen deze producten in de sheet (Niels, 21/12): het Neurotone/Hearback-offer = Ear Care Drops in Shopify
+const ONLY = /ear care|neurotone|hearback/i;
 const HEADER = ["Key", "Date (Miami)", "Product", "CPC $", "CTR %", "CPM $", "AOV $", "CVR %", "ROAS", "Revenue $", "Ad spend $", "Orders", "Link clicks", "Impressions", "Meta purchase value $"];
 // Kleuren (Niels, 21/12). Lager is beter: groen < eerste grens, oranje t/m tweede, rood erboven.
 // Hoger is beter: groen vanaf eerste grens, oranje vanaf tweede, rood eronder.
@@ -92,6 +94,7 @@ async function computeDays(from, to) {
       s.spend += c.spend; s.impressions += c.impressions || 0; s.metaValue += c.metaPurchaseValue || 0;
       s.clicks += c.inlineLinkClicks || c.linkClicks || c.outboundClicks || 0;
     }
+    for (const n of Object.keys(by)) if (!ONLY.test(n)) delete by[n];
     const total = { spend: 0, impressions: 0, clicks: 0, orders: 0, revenue: 0, metaValue: 0 };
     const line = (label, s) => [
       `${d} | ${label}`, d, label,
@@ -103,11 +106,12 @@ async function computeDays(from, to) {
       s.spend ? r2(s.metaValue / s.spend) : "",
       r2(s.revenue), r2(s.spend), s.orders, Math.round(s.clicks), s.impressions, r2(s.metaValue),
     ];
-    for (const [name, s] of Object.entries(by).sort((a, b) => b[1].spend + b[1].revenue - (a[1].spend + a[1].revenue))) {
+    const list = Object.entries(by).sort((a, b) => b[1].spend + b[1].revenue - (a[1].spend + a[1].revenue));
+    for (const [name, s] of list) {
       for (const k of Object.keys(total)) total[k] += s[k];
       rows.push(line(short(name), s));
     }
-    rows.push(line("TOTAL", total));
+    if (list.length > 1) rows.push(line("TOTAL", total)); // dagen zonder activiteit krijgen geen rij
   }
   return { rows, fx: FX };
 }
@@ -130,16 +134,21 @@ async function setupSheet(sheetId) {
     },
   });
   const G = { red: 0.79, green: 0.92, blue: 0.82 }, O = { red: 1, green: 0.9, blue: 0.75 }, R = { red: 0.98, green: 0.8, blue: 0.8 };
-  const L = (h) => String.fromCharCode(65 + colIdx(h)); // kolomletter (A–N)
+  const L = (h) => String.fromCharCode(65 + colIdx(h)); // kolomletter (A–O)
+  // Formules in de taal van de sheet: bij een decimale komma (nl_BE) is het scheidingsteken ";"
+  const locale = await sheetLocale(sheetId).catch(() => "en_US");
+  const comma = new Intl.NumberFormat(String(locale).replace("_", "-")).format(1.5).includes(",");
+  const S = comma ? ";" : ",", num = (x) => (comma ? String(x).replace(".", ",") : String(x));
+  const f = (h, cond) => `=AND(ISNUMBER(${L(h)}2)${S}${cond.map((c) => `${L(h)}2${c[0]}${num(c[1])}`).join(S)})`;
   const lowGood = (h, [t, m]) => [
-    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2<${t})`, G],
-    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2>=${t},${L(h)}2<=${m})`, O],
-    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2>${m})`, R],
+    [h, f(h, [["<", t]]), G],
+    [h, f(h, [[">=", t], ["<=", m]]), O],
+    [h, f(h, [[">", m]]), R],
   ];
   const highGood = (h, [t, m]) => [
-    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2>=${t})`, G],
-    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2<${t},${L(h)}2>=${m})`, O],
-    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2<${m})`, R],
+    [h, f(h, [[">=", t]]), G],
+    [h, f(h, [["<", t], [">=", m]]), O],
+    [h, f(h, [["<", m]]), R],
   ];
   const rules = [...Object.entries(LOW_GOOD).flatMap(([h, v]) => lowGood(h, v)), ...Object.entries(HIGH_GOOD).flatMap(([h, v]) => highGood(h, v))];
   const fmt = (h, pattern) => ({ repeatCell: { range: { sheetId: id, startRowIndex: 1, startColumnIndex: colIdx(h), endColumnIndex: colIdx(h) + 1 }, cell: { userEnteredFormat: { numberFormat: { type: "NUMBER", pattern } } }, fields: "userEnteredFormat.numberFormat" } });
@@ -190,6 +199,7 @@ export default async function handler(req, res) {
     if (from > to) from = to;
     if (shiftDays(from, 45) < to) from = shiftDays(to, -45);
 
+    if (q.reset && admin && sheetId) await clearRows(sheetId, TAB).catch(() => {}); // daarna alles opnieuw wegschrijven
     if (q.setup) {
       if (!sheetId) return res.status(400).json({ ok: false, error: "no sheet set" });
       return res.status(200).json(await setupSheet(sheetId));
@@ -198,7 +208,7 @@ export default async function handler(req, res) {
     const { rows, fx } = await computeDays(from, to);
     if (q.dry || !sheetId) return res.status(200).json({ ok: true, dry: true, from, to, fx, header: HEADER, rows, sheetId: sheetId || null });
     const out = await upsertRows(sheetId, rows, { tab: TAB, header: HEADER });
-    if (out.createdTab) await setupSheet(sheetId).catch((e) => console.warn("daily-metrics setup:", e.message));
+    if (out.createdTab || q.reset) out.setup = await setupSheet(sheetId).catch((e) => ({ ok: false, error: e.response?.data?.error?.message || e.message }));
     return res.status(200).json({ ok: true, from, to, rows: rows.length, ...out });
   } catch (e) {
     console.error("daily-metrics:", e.response?.data?.error?.message || e.message);
