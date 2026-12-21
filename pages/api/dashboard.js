@@ -183,10 +183,10 @@ const ORDERS_QUERY = `
         id
         name
         createdAt
-        currentTotalPriceSet { shopMoney { amount } }
+        currentTotalPriceSet { shopMoney { amount } presentmentMoney { amount currencyCode } }
         currentSubtotalPriceSet { shopMoney { amount } }
         totalShippingPriceSet { shopMoney { amount } }
-        totalRefundedSet { shopMoney { amount } }
+        totalRefundedSet { shopMoney { amount } presentmentMoney { amount currencyCode } }
         lineItems(first: 50) {
           nodes {
             title
@@ -476,11 +476,13 @@ async function fetchMetaData(dateFrom, dateTo) {
           return out;
         };
         const rows = await getAll("campaign_id,campaign_name,spend,impressions");
-        const clicksByKey = {};
+        const clicksByKey = {}, allClicksByKey = {};
         try {
-          for (const row of await getAll("campaign_id,unique_outbound_clicks")) {
+          for (const row of await getAll("campaign_id,unique_outbound_clicks,outbound_clicks")) {
             // unique_outbound_clicks komt als actie-array: [{ action_type: "outbound_click", value: "12" }]
-            clicksByKey[`${row.campaign_id}:${row.date_start}`] = (row.unique_outbound_clicks || []).reduce((sum, a) => sum + parseFloat(a.value || 0), 0);
+            const k = `${row.campaign_id}:${row.date_start}`;
+            clicksByKey[k] = (row.unique_outbound_clicks || []).reduce((sum, a) => sum + parseFloat(a.value || 0), 0);
+            allClicksByKey[k] = (row.outbound_clicks || []).reduce((sum, a) => sum + parseFloat(a.value || 0), 0);
           }
         } catch (err) {
           console.warn(`Meta outbound clicks voor account ${accountId}:`, err.response?.data?.error?.message || err.message);
@@ -493,7 +495,7 @@ async function fetchMetaData(dateFrom, dateTo) {
           const outboundClicks = clicksByKey[`${row.campaign_id}:${day}`] || 0;
           accountTotal += spend;
           dailySpend[day] = (dailySpend[day] || 0) + spend;
-          campaignSpend.push({ name: row.campaign_name || "", spend, outboundClicks, date: day });
+          campaignSpend.push({ name: row.campaign_name || "", spend, outboundClicks, linkClicks: allClicksByKey[`${row.campaign_id}:${day}`] || 0, impressions: parseInt(row.impressions || 0, 10) || 0, date: day });
         }
 
         accountsData[accountId] = { spend: accountTotal, name: accountNames[accountId] || "" };
@@ -920,3 +922,31 @@ function buildDashboard(orders, meta, { dateFrom, dateTo, prevFrom, prevTo, alia
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const round1 = (n) => Math.round(n * 10) / 10;
+
+
+/* ---- gedeeld met /api/daily-metrics (dagelijkse sheet) ---- */
+export async function prepareFx() {
+  const fx = await usdRates();
+  RATES = fx.rates;
+  FX = toUSD(1, "EUR", RATES);
+  return { FX, RATES };
+}
+export async function readStore(handle) {
+  const d = await metaobjectGraphql(
+    `query Get($handle: String!) { metaobjectByHandle(handle: { type: "jjb_dashboard_data", handle: $handle }) { field(key: "data") { value } } }`,
+    { handle }
+  );
+  const raw = d?.metaobjectByHandle?.field?.value;
+  try { return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+export async function writeStore(handle, value) {
+  const d = await metaobjectGraphql(
+    `mutation Save($handle: String!, $value: String!) {
+      metaobjectUpsert(handle: { type: "jjb_dashboard_data", handle: $handle }, metaobject: { fields: [{ key: "data", value: $value }] }) { metaobject { id } userErrors { message } }
+    }`,
+    { handle, value: JSON.stringify(value) }
+  );
+  const errs = d?.metaobjectUpsert?.userErrors || [];
+  if (errs.length) throw new Error(errs.map((e) => e.message).join(", "));
+}
+export { fetchMetaData, fetchShopifyOrders, readCampaignLinks, productKeywords, normalize, productBaseTitle, localDateStr, shiftDays };

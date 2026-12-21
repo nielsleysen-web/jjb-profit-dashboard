@@ -1,0 +1,195 @@
+// pages/api/daily-metrics.js — dagelijkse cijfers per product naar een Google Sheet
+//
+// Per Miami-dag en per product: CPC, CTR %, CPM, AOV, CVR, ROAS, Revenue (+ spend, orders, kliks, impressies).
+//   - CPC / CTR / CVR op Meta "outbound clicks" (linkkliks naar de funnel), alles in USD
+//   - Revenue = wat de klant betaalde (in USD), zonder orders van $0 (tests) en zonder portaalorders
+//   - Campagnes → product via dezelfde koppeling als het dashboard (namen + campaign links)
+//   - Meta geeft dagen in de tijdzone van het advertentieaccount; orders tellen per Miami-dag
+//
+// Cron (vercel.json, 05:30 UTC = 00:30 Miami): gisteren + eergisteren (late data) bijwerken.
+// Admin/finance (ingelogd):
+//   GET  ?info=1                    → service-account-adres + ingestelde sheet
+//   POST { sheetId }                → sheet instellen (wordt in Shopify-metaobject bewaard)
+//   GET  ?from=YYYY-MM-DD&to=…      → die dagen (opnieuw) wegschrijven (max 45 dagen); &dry=1 = alleen tonen
+//   GET  ?setup=1                   → kopregel, kolombreedtes en kleuren (targets) opnieuw zetten
+
+import crypto from "crypto";
+import { fetchMetaData, fetchShopifyOrders, readCampaignLinks, productKeywords, normalize, productBaseTitle, localDateStr, shiftDays, prepareFx, readStore, writeStore } from "./dashboard";
+import { toUSD } from "../../lib/fx";
+import { upsertRows, sheetsBatchUpdate, tabId } from "../../lib/gsheets";
+
+const TAB = "Daily";
+const HEADER = ["Key", "Date (Miami)", "Product", "CPC $", "CTR %", "CPM $", "AOV $", "CVR %", "ROAS", "Revenue $", "Ad spend $", "Orders", "Link clicks", "Impressions"];
+// Targets (Ear Care-offer, 21/12): groen = target, oranje = minimum, rood = eronder
+const TARGETS = { cpc: [1.0, 1.1], cvr: [4, 3.5], aov: [45, 42], roas: [1.8, 1.34] };
+
+const SESSION_SECRET = process.env.SESSION_SECRET || process.env.SHOPIFY_CLIENT_SECRET || "";
+function getSession(req) {
+  const m = (req.headers.cookie || "").match(/(?:^|;\s*)jjb_session=([^;]+)/);
+  if (!m) return null;
+  const [body, sig] = m[1].split(".");
+  if (!body || !sig) return null;
+  if (crypto.createHmac("sha256", SESSION_SECRET).update(body).digest("base64url") !== sig) return null;
+  try { const p = JSON.parse(Buffer.from(body, "base64url").toString()); return p.exp && p.exp > Date.now() ? p : null; } catch { return null; }
+}
+
+const r2 = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : "");
+const short = (name) => String(name || "").replace(/^Just Jenny™?\s*/i, "");
+const isIns = (t) => /^(assicurazione spedizione|shipping insurance)$/i.test(String(t || "").trim());
+
+async function computeDays(from, to) {
+  const { FX, RATES } = await prepareFx();
+  // Orders van 30 dagen ervoor ook ophalen: zo kennen we de producten om campagnes aan te koppelen
+  const [orders, meta, links] = await Promise.all([
+    fetchShopifyOrders(shiftDays(from, -30), to),
+    fetchMetaData(from, to),
+    readCampaignLinks(),
+  ]);
+  const aliases = links.aliases || {};
+
+  const mainProduct = (o) => {
+    const li = (o.lineItems?.nodes || []).find((i) => !isIns(i.product?.title || i.title) && parseFloat(i.discountedTotalSet?.shopMoney?.amount || 0) > 0)
+      || (o.lineItems?.nodes || [])[0];
+    return productBaseTitle(li?.product?.title || li?.title || "Unknown");
+  };
+  const paidUSD = (o) => {
+    const p = o.currentTotalPriceSet?.presentmentMoney, rf = o.totalRefundedSet?.presentmentMoney;
+    if (p?.amount != null) return toUSD(parseFloat(p.amount) - parseFloat(rf?.amount || 0), p.currencyCode, RATES);
+    return (parseFloat(o.currentTotalPriceSet?.shopMoney?.amount || 0) - parseFloat(o.totalRefundedSet?.shopMoney?.amount || 0)) * FX;
+  };
+
+  // Productnamen (hoofdletters negeren) + sleutels voor campagne-matching
+  const names = {};
+  for (const o of orders) { const n = mainProduct(o); names[n.toLowerCase()] = names[n.toLowerCase()] || n; }
+  for (const n of Object.keys(aliases)) names[n.toLowerCase()] = names[n.toLowerCase()] || n;
+  const cands = Object.values(names).map((n) => ({ name: n, keys: [...new Set([...productKeywords(n), ...(aliases[n] || []).map(normalize).filter(Boolean)])] }));
+  const productFor = (campaign) => {
+    const c = normalize(campaign); let best = null, len = 0;
+    for (const p of cands) for (const k of p.keys) if (k.length > len && c.includes(k)) { best = p.name; len = k.length; }
+    return best;
+  };
+
+  const days = [];
+  for (let d = from; d <= to; d = shiftDays(d, 1)) days.push(d);
+  const rows = [];
+  for (const d of days) {
+    const by = {};
+    const slot = (n) => (by[n] = by[n] || { spend: 0, impressions: 0, clicks: 0, orders: 0, revenue: 0 });
+    for (const o of orders) {
+      if (localDateStr(new Date(o.createdAt)) !== d) continue;
+      const v = paidUSD(o);
+      if (!(v > 0)) continue; // $0-orders (tests, gratis) tellen niet mee
+      const s = slot(mainProduct(o)); s.orders += 1; s.revenue += v;
+    }
+    for (const c of meta.campaignSpend || []) {
+      if (c.date !== d || !(c.spend > 0 || c.impressions > 0)) continue;
+      const s = slot(productFor(c.name) || "Unlinked campaigns");
+      s.spend += c.spend; s.impressions += c.impressions || 0; s.clicks += c.linkClicks || c.outboundClicks || 0;
+    }
+    const total = { spend: 0, impressions: 0, clicks: 0, orders: 0, revenue: 0 };
+    const line = (label, s) => [
+      `${d} | ${label}`, d, label,
+      s.clicks ? r2(s.spend / s.clicks) : "",
+      s.impressions ? r2((s.clicks / s.impressions) * 100) : "",
+      s.impressions ? r2((s.spend / s.impressions) * 1000) : "",
+      s.orders ? r2(s.revenue / s.orders) : "",
+      s.clicks ? r2((s.orders / s.clicks) * 100) : "",
+      s.spend ? r2(s.revenue / s.spend) : "",
+      r2(s.revenue), r2(s.spend), s.orders, Math.round(s.clicks), s.impressions,
+    ];
+    for (const [name, s] of Object.entries(by).sort((a, b) => b[1].spend + b[1].revenue - (a[1].spend + a[1].revenue))) {
+      for (const k of Object.keys(total)) total[k] += s[k];
+      rows.push(line(short(name), s));
+    }
+    rows.push(line("TOTAL", total));
+  }
+  return { rows, fx: FX };
+}
+
+async function setupSheet(sheetId) {
+  const id = await tabId(sheetId, TAB);
+  if (id == null) return { ok: false, error: "tab not found" };
+  const colIdx = (h) => HEADER.indexOf(h);
+  const rule = (h, formula, color, i) => ({
+    addConditionalFormatRule: {
+      index: i,
+      rule: {
+        ranges: [{ sheetId: id, startRowIndex: 1, startColumnIndex: colIdx(h), endColumnIndex: colIdx(h) + 1 }],
+        booleanRule: { condition: { type: "CUSTOM_FORMULA", values: [{ userEnteredValue: formula }] }, format: { backgroundColor: color } },
+      },
+    },
+  });
+  const G = { red: 0.79, green: 0.92, blue: 0.82 }, O = { red: 1, green: 0.9, blue: 0.75 }, R = { red: 0.98, green: 0.8, blue: 0.8 };
+  const L = (h) => String.fromCharCode(65 + colIdx(h)); // kolomletter (A–N)
+  const lowGood = (h, [t, m]) => [
+    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2<=${t})`, G],
+    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2>${t},${L(h)}2<=${m})`, O],
+    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2>${m})`, R],
+  ];
+  const highGood = (h, [t, m]) => [
+    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2>=${t})`, G],
+    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2<${t},${L(h)}2>=${m})`, O],
+    [h, `=AND(ISNUMBER(${L(h)}2),${L(h)}2<${m})`, R],
+  ];
+  const rules = [...lowGood("CPC $", TARGETS.cpc), ...highGood("CVR %", TARGETS.cvr), ...highGood("AOV $", TARGETS.aov), ...highGood("ROAS", TARGETS.roas)];
+  const fmt = (h, pattern) => ({ repeatCell: { range: { sheetId: id, startRowIndex: 1, startColumnIndex: colIdx(h), endColumnIndex: colIdx(h) + 1 }, cell: { userEnteredFormat: { numberFormat: { type: "NUMBER", pattern } } }, fields: "userEnteredFormat.numberFormat" } });
+  const requests = [
+    { updateSheetProperties: { properties: { sheetId: id, gridProperties: { frozenRowCount: 1, frozenColumnCount: 3 } }, fields: "gridProperties.frozenRowCount,gridProperties.frozenColumnCount" } },
+    { repeatCell: { range: { sheetId: id, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true }, backgroundColor: { red: 0.93, green: 0.94, blue: 0.95 } } }, fields: "userEnteredFormat(textFormat,backgroundColor)" } },
+    { updateDimensionProperties: { range: { sheetId: id, dimension: "COLUMNS", startIndex: 0, endIndex: 1 }, properties: { hiddenByUser: true }, fields: "hiddenByUser" } },
+    { updateDimensionProperties: { range: { sheetId: id, dimension: "COLUMNS", startIndex: 2, endIndex: 3 }, properties: { pixelSize: 260 }, fields: "pixelSize" } },
+    ...["CPC $", "CPM $", "AOV $", "Revenue $", "Ad spend $"].map((h) => fmt(h, "$#,##0.00")),
+    ...["CTR %", "CVR %"].map((h) => fmt(h, "0.00\"%\"")),
+    fmt("ROAS", "0.00"),
+    ...["Orders", "Link clicks", "Impressions"].map((h) => fmt(h, "#,##0")),
+    ...rules.map(([h, f, c], i) => rule(h, f, c, i)),
+  ];
+  await sheetsBatchUpdate(sheetId, requests);
+  return { ok: true };
+}
+
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  const secret = process.env.CRON_SECRET;
+  const auth = req.headers.authorization || "";
+  const fromCron = secret ? auth === `Bearer ${secret}` : /^vercel-cron\//i.test(req.headers["user-agent"] || "");
+  const s = getSession(req);
+  const admin = !!(s && (s.admin || s.finance));
+  if (!fromCron && !admin) return res.status(401).json({ ok: false, error: "No access" });
+
+  try {
+    const cfg = (await readStore("daily-metrics")) || {};
+    if (req.method === "POST") {
+      if (!admin) return res.status(403).json({ ok: false });
+      const sheetId = String(req.body?.sheetId || "").replace(/[^\w-]/g, "");
+      if (!sheetId) return res.status(400).json({ ok: false, error: "sheetId missing" });
+      await writeStore("daily-metrics", { ...cfg, sheetId });
+      return res.status(200).json({ ok: true, sheetId });
+    }
+    const q = req.query || {};
+    if (q.info) return res.status(200).json({ ok: true, serviceAccount: process.env.GOOGLE_SA_EMAIL || null, sheetId: cfg.sheetId || null });
+
+    const sheetId = process.env.DAILY_METRICS_SHEET_ID || cfg.sheetId;
+    const isDate = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ""));
+    const today = localDateStr(new Date());
+    let from = isDate(q.from) ? q.from : shiftDays(today, -2);
+    let to = isDate(q.to) ? q.to : shiftDays(today, -1);
+    if (to >= today) to = shiftDays(today, -1); // een dag is pas af na middernacht Miami
+    if (from > to) from = to;
+    if (shiftDays(from, 45) < to) from = shiftDays(to, -45);
+
+    if (q.setup) {
+      if (!sheetId) return res.status(400).json({ ok: false, error: "no sheet set" });
+      return res.status(200).json(await setupSheet(sheetId));
+    }
+
+    const { rows, fx } = await computeDays(from, to);
+    if (q.dry || !sheetId) return res.status(200).json({ ok: true, dry: true, from, to, fx, header: HEADER, rows, sheetId: sheetId || null });
+    const out = await upsertRows(sheetId, rows, { tab: TAB, header: HEADER });
+    if (out.createdTab) await setupSheet(sheetId).catch((e) => console.warn("daily-metrics setup:", e.message));
+    return res.status(200).json({ ok: true, from, to, rows: rows.length, ...out });
+  } catch (e) {
+    console.error("daily-metrics:", e.response?.data?.error?.message || e.message);
+    return res.status(500).json({ ok: false, error: e.response?.data?.error?.message || e.message });
+  }
+}
