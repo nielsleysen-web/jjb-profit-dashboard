@@ -13,6 +13,12 @@
 
 import axios from "axios";
 import crypto from "crypto";
+import { usdRates, toUSD } from "../../lib/fx";
+
+// Alles in het dashboard in dollar: Shopify-bedragen (EUR) × FX, Meta-spend per accountvaluta
+const DISPLAY_CURRENCY = "USD";
+let FX = 1; // USD per EUR
+let RATES = null;
 
 // --- sessie check (Operations Centre accounts) ---
 const SESSION_SECRET = process.env.SESSION_SECRET || process.env.SHOPIFY_CLIENT_SECRET || "";
@@ -86,6 +92,9 @@ export default async function handler(req, res) {
     const { dateFrom, dateTo, prevFrom, prevTo } = getDateRange(range, from, to);
 
     // 1 window = huidige + vorige periode → in één keer ophalen, daarna splitsen
+    const fx = await usdRates();
+    RATES = fx.rates;
+    FX = toUSD(1, "EUR", RATES);
     const [orders, meta, links] = await Promise.all([
       fetchShopifyOrders(prevFrom, dateTo),
       fetchMetaData(prevFrom, dateTo),
@@ -415,8 +424,8 @@ async function fetchMetaData(dateFrom, dateTo) {
     for (const [label, tk] of [["main", mainToken], ["user", userToken]]) {
       if (!tk) continue;
       try {
-        const r = await axios.get("https://graph.facebook.com/v21.0/me/adaccounts", { params: { access_token: tk, fields: "account_id,name,account_status", limit: 200 }, timeout: 15000 });
-        for (const a of r.data?.data || []) list.push({ id: String(a.account_id), name: a.name || "", status: a.account_status, token: label });
+        const r = await axios.get("https://graph.facebook.com/v21.0/me/adaccounts", { params: { access_token: tk, fields: "account_id,name,account_status,currency", limit: 200 }, timeout: 15000 });
+        for (const a of r.data?.data || []) list.push({ id: String(a.account_id), name: a.name || "", status: a.account_status, currency: a.currency || "EUR", token: label });
       } catch (err) {
         const fb = err.response?.data?.error || {};
         errors[label] = { code: fb.code, message: fb.message || err.message };
@@ -433,6 +442,7 @@ async function fetchMetaData(dateFrom, dateTo) {
     tokenFor[a.id] = a.token === "user" ? userToken : mainToken;
     accountIds.push(a.id);
   }
+  const accountCurrency = Object.fromEntries((metaAccountsCache.list || []).map((a) => [a.id, a.currency || "EUR"]));
   const accountNames = Object.fromEntries((metaAccountsCache.list || []).map((a) => [a.id, a.name]));
 
   const dailySpend = {}; // { 'YYYY-MM-DD': spend }
@@ -478,7 +488,7 @@ async function fetchMetaData(dateFrom, dateTo) {
         let accountTotal = 0;
 
         for (const row of rows) {
-          const spend = parseFloat(row.spend || 0);
+          const spend = toUSD(parseFloat(row.spend || 0), accountCurrency[accountId] || "EUR", RATES);
           const day = row.date_start;
           const outboundClicks = clicksByKey[`${row.campaign_id}:${day}`] || 0;
           accountTotal += spend;
@@ -542,10 +552,10 @@ function hasKnownCOGS(item) {
 
 function lineItemCOGS(item) {
   const unitCost = item.variant?.inventoryItem?.unitCost?.amount;
-  if (unitCost != null) return parseFloat(unitCost) * item.quantity;
+  if (unitCost != null) return parseFloat(unitCost) * item.quantity * FX;
 
   const key = `${item.product?.title || item.title}|${item.variant?.title || ""}`;
-  if (COGS_MAP[key] != null) return COGS_MAP[key] * item.quantity;
+  if (COGS_MAP[key] != null) return COGS_MAP[key] * item.quantity * FX;
 
   return 0; // COGS onbekend → 0, wordt zichtbaar in dashboard
 }
@@ -567,19 +577,19 @@ function summarizeOrders(orders) {
 
   for (const order of orders) {
     totalOrders++;
-    const gross = parseFloat(order.currentTotalPriceSet.shopMoney.amount);
+    const gross = parseFloat(order.currentTotalPriceSet.shopMoney.amount) * FX;
     const refunded = parseFloat(
       order.totalRefundedSet?.shopMoney?.amount || 0
-    );
+    ) * FX;
     // Shipping (betaalde verzendoptie) telt VOLLEDIG mee als omzet: de klant betaalt het,
     // en het kost ons niets extra (zit al in de COGS). Het loopt dus door in revenue,
     // ROAS, profit % en de productcijfers. Apart bijgehouden voor het bijschrift.
-    const ship = parseFloat(order.totalShippingPriceSet?.shopMoney?.amount || 0);
+    const ship = parseFloat(order.totalShippingPriceSet?.shopMoney?.amount || 0) * FX;
     const net = gross - refunded;
     revenue += net;
     shipping += ship;
 
-    const f = orderFees(order);
+    const f = orderFees(order) * FX;
     fees += f;
 
     const day = localDateStr(new Date(order.createdAt));
@@ -594,15 +604,15 @@ function summarizeOrders(orders) {
     // Verzendverzekering ("Assicurazione spedizione", eigen orderregel zonder product) telt mee als omzet, maar is geen product:
     // net als de verzending naar rato over de echte producten verdelen
     const isIns = (it) => /^assicurazione spedizione$/i.test(String(it.product?.title || it.title || "").trim());
-    const insTotal = order.lineItems.nodes.filter(isIns).reduce((t, it) => t + parseFloat(it.discountedTotalSet?.shopMoney?.amount || 0), 0);
-    const itemsTotal = order.lineItems.nodes.filter((it) => !isIns(it)).reduce((t, it) => t + parseFloat(it.discountedTotalSet?.shopMoney?.amount || 0), 0);
+    const insTotal = order.lineItems.nodes.filter(isIns).reduce((t, it) => t + parseFloat(it.discountedTotalSet?.shopMoney?.amount || 0) * FX, 0);
+    const itemsTotal = order.lineItems.nodes.filter((it) => !isIns(it)).reduce((t, it) => t + parseFloat(it.discountedTotalSet?.shopMoney?.amount || 0) * FX, 0);
     const spread = ship + insTotal;
     for (const item of order.lineItems.nodes) {
       if (isIns(item)) continue;
       const title = item.product?.title || item.title;
       const name = productBaseTitle(title).toLowerCase(); // sleutel; de getoonde naam is die van het hoofdproduct
       const itemCogs = lineItemCOGS(item);
-      const itemBase = parseFloat(item.discountedTotalSet?.shopMoney?.amount || 0);
+      const itemBase = parseFloat(item.discountedTotalSet?.shopMoney?.amount || 0) * FX;
       const itemRevenue = itemBase + (itemsTotal > 0 ? spread * (itemBase / itemsTotal) : 0);
 
       cogs += itemCogs;
@@ -793,8 +803,8 @@ function buildDashboard(orders, meta, { dateFrom, dateTo, prevFrom, prevTo, alia
           hour: "2-digit",
           hourCycle: "h23",
         });
-        const gross = parseFloat(order.currentTotalPriceSet.shopMoney.amount);
-        const refunded = parseFloat(order.totalRefundedSet?.shopMoney?.amount || 0);
+        const gross = parseFloat(order.currentTotalPriceSet.shopMoney.amount) * FX;
+        const refunded = parseFloat(order.totalRefundedSet?.shopMoney?.amount || 0) * FX;
         if (!hourly[h]) hourly[h] = { revenue: 0, orders: 0 };
         hourly[h].revenue += gross - refunded; // incl. shipping, consistent met de kaarten
         hourly[h].orders++;
@@ -858,7 +868,8 @@ function buildDashboard(orders, meta, { dateFrom, dateTo, prevFrom, prevTo, alia
     .sort((a, b) => b.profit - a.profit);
 
   return {
-    currency: "EUR",
+    currency: DISPLAY_CURRENCY,
+    fx: { eurUsd: Math.round(FX * 10000) / 10000 },
     sameTimeCompare,
     totalOrders: cur.totalOrders,
     ordersChange: round1(pctChange(cur.totalOrders, prev.totalOrders)),

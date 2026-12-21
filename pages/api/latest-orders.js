@@ -4,6 +4,7 @@
 
 import axios from "axios";
 import crypto from "crypto";
+import { usdRates, toUSD } from "../../lib/fx";
 
 // --- sessie check (Operations Centre accounts) ---
 const SESSION_SECRET = process.env.SESSION_SECRET || process.env.SHOPIFY_CLIENT_SECRET || "";
@@ -135,6 +136,7 @@ export default async function handler(req, res) {
       }
     }
 
+    const fxUsd = toUSD(1, "EUR", (await usdRates()).rates); // bedragen in dollar, zoals het dashboard
     const orders = response.data.data.orders.nodes.map((o) => {
       const items = o.lineItems.nodes
         .filter((i) => !isFreeGift(i.product?.title || i.title))
@@ -155,7 +157,7 @@ export default async function handler(req, res) {
         id: o.id,
         name: o.name,
         createdAt: o.createdAt,
-        total: parseFloat(o.currentTotalPriceSet?.shopMoney?.amount || 0),
+        total: Math.round(parseFloat(o.currentTotalPriceSet?.shopMoney?.amount || 0) * fxUsd * 100) / 100,
         customer: o.customer?.firstName || null,
         customerFull: fullName || null,
         city: o.shippingAddress?.city || null,
