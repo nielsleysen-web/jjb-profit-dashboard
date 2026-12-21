@@ -387,35 +387,48 @@ async function writeCampaignLinks(store) {
 // niet per seconde en de Meta Insights API heeft strakke rate limits. Orders (Shopify)
 // worden WEL bij elke refresh vers opgehaald — sales zie je dus meteen.
 let metaDataCache = { key: "", at: 0, data: null };
-let metaAccountsCache = { at: 0, list: null };
+let metaAccountsCache = { at: 0, list: null, errors: {} };
 
 async function fetchMetaData(dateFrom, dateTo) {
   const cacheKey = `${dateFrom}:${dateTo}`;
   if (metaDataCache.data && metaDataCache.key === cacheKey && Date.now() - metaDataCache.at < 120000) {
     return metaDataCache.data;
   }
-  const token = process.env.META_ACCESS_TOKEN;
-  const accountIds = (process.env.META_AD_ACCOUNT_IDS || "1729,2349")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+  // Twee mogelijke tokens: de system user (META_ACCESS_TOKEN) en een persoonlijke token van je eigen
+  // Facebook-profiel (META_USER_TOKEN, 60 dagen geldig) voor advertentieaccounts die je niet zelf bezit.
+  const mainToken = process.env.META_ACCESS_TOKEN;
+  const userToken = process.env.META_USER_TOKEN;
+  const accountIds = mainToken
+    ? (process.env.META_AD_ACCOUNT_IDS || "1729,2349").split(",").map((s) => s.trim()).filter(Boolean)
+    : [];
 
   const empty = { dailySpend: {}, campaignSpend: [], accountsData: {} };
-  if (!token) {
-    console.warn("META_ACCESS_TOKEN not set — ad spend = 0");
+  if (!mainToken && !userToken) {
+    console.warn("META_ACCESS_TOKEN / META_USER_TOKEN not set — ad spend = 0");
     return empty;
   }
+  const tokenFor = Object.fromEntries(accountIds.map((id) => [id, mainToken]));
 
-  // Ook alle ACTIEVE adaccounts die de token ziet meenemen (nieuw account toegevoegd aan de
-  // system user in Business Manager = automatisch mee in de ad spend, geen env-wijziging nodig)
-  try {
-    if (!metaAccountsCache.list || Date.now() - metaAccountsCache.at > 600000) {
-      const r = await axios.get("https://graph.facebook.com/v21.0/me/adaccounts", { params: { access_token: token, fields: "account_id,name,account_status", limit: 200 }, timeout: 15000 });
-      metaAccountsCache = { at: Date.now(), list: (r.data?.data || []).map((a) => ({ id: String(a.account_id), name: a.name || "", status: a.account_status })) };
+  // Alle ACTIEVE adaccounts die elke token ziet automatisch meenemen (geen env-wijziging nodig)
+  if (!metaAccountsCache.list || Date.now() - metaAccountsCache.at > 600000) {
+    const list = [], errors = {};
+    for (const [label, tk] of [["main", mainToken], ["user", userToken]]) {
+      if (!tk) continue;
+      try {
+        const r = await axios.get("https://graph.facebook.com/v21.0/me/adaccounts", { params: { access_token: tk, fields: "account_id,name,account_status", limit: 200 }, timeout: 15000 });
+        for (const a of r.data?.data || []) list.push({ id: String(a.account_id), name: a.name || "", status: a.account_status, token: label });
+      } catch (err) {
+        const fb = err.response?.data?.error || {};
+        errors[label] = { code: fb.code, message: fb.message || err.message };
+        console.warn(`Meta adaccounts-lijst (${label}):`, errors[label].message);
+      }
     }
-    for (const a of metaAccountsCache.list) if (a.status === 1 && !accountIds.includes(a.id)) accountIds.push(a.id);
-  } catch (err) {
-    console.warn("Meta adaccounts-lijst:", err.response?.data?.error?.message || err.message);
+    metaAccountsCache = { at: Date.now(), list, errors };
+  }
+  for (const a of metaAccountsCache.list) {
+    if (a.status !== 1 || tokenFor[a.id]) continue;
+    tokenFor[a.id] = a.token === "user" ? userToken : mainToken;
+    accountIds.push(a.id);
   }
   const accountNames = Object.fromEntries((metaAccountsCache.list || []).map((a) => [a.id, a.name]));
 
@@ -432,7 +445,7 @@ async function fetchMetaData(dateFrom, dateTo) {
         // spend "0" terug zodra clicks/unique_outbound_clicks in dezelfde aanroep staan (zie /api/meta-check);
         // de spend-aanroep bevat die velden daarom niet meer, en een probleem met de clicks raakt de spend niet.
         const base = {
-          access_token: token,
+          access_token: tokenFor[accountId],
           level: "campaign",
           time_range: JSON.stringify({ since: dateFrom, until: dateTo }),
           time_increment: 1,
@@ -481,6 +494,10 @@ async function fetchMetaData(dateFrom, dateTo) {
     })
   );
 
+  // Persoonlijke token verlopen of ongeldig → zichtbaar onder "Needs attention"
+  const ue = metaAccountsCache.errors?.user;
+  if (ue) accountsData["personal-token"] = { spend: 0, error: true, code: ue.code, message: ue.code === 190 ? "Your personal Meta token (META_USER_TOKEN) has expired — create a new one in the Graph API Explorer and replace it in Vercel." : `Personal Meta token: ${String(ue.message).slice(0, 160)}` };
+  const me = metaAccountsCache.errors?.main;
   const result = { dailySpend, campaignSpend, accountsData };
   metaDataCache = { key: cacheKey, at: Date.now(), data: result };
   return result;
