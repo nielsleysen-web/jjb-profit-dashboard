@@ -230,7 +230,7 @@ export default function Dashboard() {
   const metaAccs = Object.values(data.metaAccounts || {});
   const noSpend = data.totalOrders > 0 && !(data.adSpend > 0) && !metaErrors.length;
   const attention = [
-    ...metaErrors.map((e) => ({ tone: "red", title: "Meta ad account error", text: `act_${e.id}: ${e.message}` })),
+    ...metaErrors.map((e) => ({ tone: "red", title: "Meta ad account error", text: /^\d+$/.test(e.id) ? `act_${e.id}: ${e.message}` : e.message })),
     ...(noSpend ? [{ tone: "amber", title: "No Meta ad spend found", text: `None of the ${metaAccs.length} ad accounts the dashboard can see has spend in this period. Add the ad account you advertise from to the "jjbdashboard" system user in Business Manager — it is picked up automatically.` }] : []),
     ...((data.missingCogs || []).length ? [{ tone: "amber", title: `${data.missingCogs.length} product${data.missingCogs.length > 1 ? "s" : ""} sold without cost price`, text: `${data.missingCogs.slice(0, 3).map((m) => `${m.name} (${m.units}×)`).join(", ")}${data.missingCogs.length > 3 ? "…" : ""} — COGS counted as €0`, href: "/product-economics" }] : []),
     ...(data.isAdmin && (data.unmatchedCampaigns || []).length
