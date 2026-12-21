@@ -146,6 +146,10 @@ section{margin-top:18px}
 .offer-list{gap:13px}
 @media (max-width:640px){.ec-steps .st{height:54px;font-size:13px}.ec-steps .s1.on:after,.ec-steps .s2.on:before{border-top-width:27px;border-bottom-width:27px}.ec-sale{font-size:13.5px;padding:10px}.ec-sale .t1{font-size:11.5px}.ec-sale .t2{font-size:13.5px}}
 .offer[data-k="2"] .of-badge{background:linear-gradient(100deg,#1FA35A,#12813F)}
+/* Offer F (?o=f) */
+.ec-f .offer[data-k="2"] .of-badge,.ec-f .offer[data-k="3"] .of-badge{background:linear-gradient(100deg,#1FA35A,#12813F)}
+.ec-f .offer[data-k="5"] .of-badge{background:linear-gradient(100deg,var(--pink1),var(--pink2))}
+.ec-f .of-img{width:60px;height:60px}
 .ec-sale{flex-wrap:nowrap!important;white-space:nowrap}
 @media (max-width:640px){.ec-sale{font-size:min(13.5px,3.3vw)!important;gap:6px!important;padding:10px 6px!important}.ec-sale .t1{font-size:min(11.5px,2.8vw)!important;padding:3px 6px!important}.ec-sale .t2{font-size:min(13.5px,3.3vw)!important;padding:2px 6px!important}}
 /* extra foto- en tekstvakken (online bewerker) */
@@ -440,11 +444,24 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
   </div>
 </template>
 
-<script src="/checkout/assets/checkout.js?v=94"></script>
+<script src="/checkout/assets/checkout.js?v=95"></script>
 <script>
 /* Stappen + aanbiedingen (bovenop checkout.js) */
 (function () {
   var B = document.body, q = function (s) { return document.querySelector(s); }, qa = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+  // Offer F (?o=f): kaart 2 = Buy 2 Get 1 FREE (bundel 3), kaart 3 = Buy 3 Get 2 FREE (bundel 5), eigen foto's van 60px
+  if (typeof EAR_F !== 'undefined' && EAR_F) {
+    B.classList.add('ec-f');
+    var F = [['1', '1x Ear Care Drops', ''], ['3', 'Buy 2, Get 1 FREE', 'MOST POPULAR'], ['5', 'Buy 3, Get 2 FREE', 'BEST OFFER']];
+    qa('.offer').forEach(function (o, i) {
+      var f = F[i]; if (!f) return;
+      o.dataset.k = f[0];
+      var r = o.querySelector('input'); r.value = f[0]; r.checked = f[0] === '3'; o.classList.toggle('selected', f[0] === '3');
+      o.querySelector('.of-img').src = PACKS[f[0]].img;
+      o.querySelector('.of-t b').textContent = f[1];
+      var bd = o.querySelector('.of-badge'); if (bd) bd.textContent = f[2];
+    });
+  }
   function fillOffers() {
     qa('.offer').forEach(function (o) {
       var p = PACKS[o.dataset.k]; if (!p) return;
