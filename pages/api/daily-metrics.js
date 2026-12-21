@@ -28,7 +28,7 @@ const HEADER = ["Key", "Date (Miami)", "Product", "CPC $", "CTR %", "CPM $", "AO
 // Hoger is beter: groen vanaf eerste grens, oranje vanaf tweede, rood eronder.
 // CPM en CTR samen bepalen de CPC (CPC = CPM ÷ (10 × CTR%)); grenzen op de eerste Ear Care-dagen (CTR ±9%, CPM ±$90)
 const LOW_GOOD = { "CPC $": [1.0, 1.1], "CPM $": [90, 100] };
-const HIGH_GOOD = { "AOV $": [40, 35], "CVR %": [4, 3], "ROAS": [1.6, 1.0] }; // CTR bewust zonder kleur (Niels, 21/12)
+const HIGH_GOOD = { "AOV $": [40, 35], "CVR %": [4, 3], "ROAS": [1.2, 1.0, true] }; // CTR bewust zonder kleur; ROAS: groen pas BOVEN 1,2 (Niels, 21/12)
 
 const SESSION_SECRET = process.env.SESSION_SECRET || process.env.SHOPIFY_CLIENT_SECRET || "";
 function getSession(req) {
@@ -145,9 +145,10 @@ async function setupSheet(sheetId) {
     [h, f(h, [[">=", t], ["<=", m]]), O],
     [h, f(h, [[">", m]]), R],
   ];
-  const highGood = (h, [t, m]) => [
-    [h, f(h, [[">=", t]]), G],
-    [h, f(h, [["<", t], [">=", m]]), O],
+  // strict: groen pas boven de grens (de grens zelf is nog oranje)
+  const highGood = (h, [t, m, strict]) => [
+    [h, f(h, [[strict ? ">" : ">=", t]]), G],
+    [h, f(h, [[strict ? "<=" : "<", t], [">=", m]]), O],
     [h, f(h, [["<", m]]), R],
   ];
   const rules = [...Object.entries(LOW_GOOD).flatMap(([h, v]) => lowGood(h, v)), ...Object.entries(HIGH_GOOD).flatMap(([h, v]) => highGood(h, v))];
