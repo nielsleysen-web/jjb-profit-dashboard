@@ -6,6 +6,7 @@
 //          svr:{p}:idx    (zset) sub → tijdstip van de laatste wijziging
 //          svy:{dag}      (hash) "{p}|view" / "{p}|q{n}" (eerste antwoord per vraag) / "{p}|done"
 // GET (dashboard admin/finance) ?p=earcare → { stats, responses }   &csv=1 → CSV-download (giveaway: kolom done)
+// GET ?status=1&p=earcare&sub=… (publiek) → { done } voor de survey-pagina uit de mail
 import { getDashboardSession } from "../../../lib/dashboard-session";
 import { etDay } from "../checkout-visit";
 
@@ -26,6 +27,14 @@ const csvCell = (v) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (!R_URL || !R_TOK) return res.status(200).json({ ok: false, error: "no store" });
+
+  // Publiek: is deze survey al ingevuld? (survey-pagina uit de mail, pages/checkout/survey.js) → alleen { done }
+  if (req.method === "GET" && req.query.status) {
+    const p = String(req.query.p || ""), sub = String(req.query.sub || "");
+    if (!PRODUCTS.includes(p) || !/^[A-Za-z0-9_-]{6,80}$/.test(sub)) return res.status(400).json({ ok: false });
+    try { const [d] = await redis([["HEXISTS", `svr:${p}:${sub}`, "doneAt"]]); return res.status(200).json({ ok: true, done: d === 1 }); }
+    catch { return res.status(200).json({ ok: false }); }
+  }
 
   if (req.method === "GET") {
     const s = getDashboardSession(req);
