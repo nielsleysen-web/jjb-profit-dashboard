@@ -31,7 +31,8 @@ export default function SurveyPage() {
       if (status?.done) { setSt({ phase: "already" }); return; }
       const paypal = /^I-/i.test(id);
       const o = await fetch(paypal ? `/api/paypal/order?id=${encodeURIComponent(id)}` : `/api/stripe/order?sub=${encodeURIComponent(id)}`).then((r) => r.json()).catch(() => ({}));
-      setSt({ phase: "survey", sub: id, email: o?.email || "", order: o?.order?.name || "" });
+      if (!o?.email) { setSt({ phase: "nolink" }); return; } // geen echte bestelling achter deze link
+      setSt({ phase: "survey", sub: id, email: o.email, order: o?.order?.name || "" });
     })();
   }, []);
 
