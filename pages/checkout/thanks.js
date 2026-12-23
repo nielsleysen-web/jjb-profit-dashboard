@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import Head from "next/head";
 import { getProduct, pickBundleFor, shippingFor, insuranceFor, currencyOf, membershipOf, insuranceOf } from "../../lib/checkout";
+import EarCareSurvey from "../../components/checkout/EarCareSurvey";
 
 const GREEN = "#5f9a7c";
 const PURPLE = "#5433eb";
@@ -89,7 +90,7 @@ export default function Thanks() {
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
-    setQ({ sub: p.get("sub") || p.get("pp") || "", paypal: !!p.get("pp"), b: p.get("b"), p: (p.get("p") || "pumpkinoil").toLowerCase(), rs: p.get("redirect_status") || "" });
+    setQ({ sub: p.get("sub") || p.get("pp") || "", paypal: !!p.get("pp"), b: p.get("b"), p: (p.get("p") || "pumpkinoil").toLowerCase(), rs: p.get("redirect_status") || "", survey: p.get("survey") === "1" });
   }, []);
 
   useEffect(() => {
@@ -141,6 +142,22 @@ export default function Thanks() {
     }).catch(() => {});
   }, [q, data]);
 
+  // Post-purchase survey Ear Care (23 dec 2026): meteen na de aankoop, één keer per bestelling; voorbeeld zonder bestelling: ?survey=1
+  const [survey, setSurvey] = useState(false);
+  useEffect(() => {
+    if (!q || !data || q.rs === "failed") return;
+    if (getProduct(data.product || q.p).key !== "earcare") return;
+    if (q.sub ? data.paid === false : !q.survey) return;
+    try { if (q.sub && localStorage.getItem(`jj_svy_${q.sub}`)) return; } catch {}
+    setSurvey(true);
+  }, [q, data]);
+  useEffect(() => {
+    if (!survey) return;
+    const o = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = o; };
+  }, [survey]);
+
   const preview = q && !q.sub;
   const failed = q?.rs === "failed";
   const product = getProduct(data?.product || q?.p || "pumpkinoil");
@@ -166,6 +183,8 @@ export default function Thanks() {
         <meta name="robots" content="noindex" />
         <style dangerouslySetInnerHTML={{ __html: css }} />
       </Head>
+
+      {survey && <EarCareSurvey sub={q.sub} order={data?.order?.name || ""} email={data?.email || ""} onClose={() => setSurvey(false)} />}
 
       <header className="jh">
         <img className="jh-logo" src="https://cdn.shopify.com/s/files/1/0901/0606/9258/files/Layer_1.png?v=1749455114" alt="Just Jenny" />
