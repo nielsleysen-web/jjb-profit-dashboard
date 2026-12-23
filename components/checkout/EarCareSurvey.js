@@ -87,7 +87,7 @@ const css = `
 const Check = ({ size = 30 }) => (<svg width={size} height={size * 0.8} viewBox="0 0 18 14" aria-hidden="true"><path d="M1.5 7.5L6.5 12L16.5 2" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>);
 const Clock = ({ c = "#F1DFC0", s = 14 }) => (<svg width={s} height={s} viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke={c} strokeWidth="1.6" /><path d="M7 3.8V7L9.2 8.4" fill="none" stroke={c} strokeWidth="1.6" strokeLinecap="round" /></svg>);
 
-export default function EarCareSurvey({ sub, order, email, onClose }) {
+export default function EarCareSurvey({ sub, order, email, onClose, doneLabel = "Back to my order" }) {
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState([]);
   const taRef = useRef(null);
@@ -195,7 +195,7 @@ export default function EarCareSurvey({ sub, order, email, onClose }) {
               <h2 className="svy-h2" style={{ fontSize: "27px" }}>Thank you for taking part!</h2>
               <p className="svy-p">Your answers help us make Ear Care Drops even better.</p>
               <p className="svy-p">You'll hear from us soon by email, to let you know whether you've won the year supply.</p>
-              <button type="button" className="svy-btn" style={{ marginTop: "10px" }} onClick={close}>Back to my order</button>
+              <button type="button" className="svy-btn" style={{ marginTop: "10px" }} onClick={close}>{doneLabel}</button>
             </div>
           )}
         </main>
