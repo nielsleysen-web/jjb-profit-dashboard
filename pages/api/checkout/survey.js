@@ -5,7 +5,7 @@
 //   Redis: svr:{p}:{sub}  (hash) order, email, q1…q11, startedAt, updatedAt, doneAt
 //          svr:{p}:idx    (zset) sub → tijdstip van de laatste wijziging
 //          svy:{dag}      (hash) "{p}|view" / "{p}|q{n}" (eerste antwoord per vraag) / "{p}|done"
-// GET (dashboard admin/finance) ?p=earcare → { stats, responses }   &csv=1 → CSV-download (giveaway: kolom done)
+// GET (dashboard admin/finance) ?p=earcare → { stats, daily (tellers per Miami-dag), responses } (pagina /surveys)   &csv=1 → CSV-download (giveaway: kolom done)
 // GET ?status=1&p=earcare&sub=… (publiek) → { done } voor de survey-pagina uit de mail
 import { getDashboardSession } from "../../../lib/dashboard-session";
 import { etDay } from "../checkout-visit";
@@ -52,8 +52,15 @@ export default async function handler(req, res) {
       // weergaven: laatste 120 dagen
       const days = Array.from({ length: 120 }, (_, k) => etDay(Date.now() - k * 86400000));
       const counts = await redis(days.map((d) => ["HGETALL", `svy:${d}`]));
-      const sum = {};
-      for (const flat of counts) for (let j = 0; j + 1 < (flat || []).length; j += 2) if (flat[j].startsWith(p + "|")) sum[flat[j].slice(p.length + 1)] = (sum[flat[j].slice(p.length + 1)] || 0) + Number(flat[j + 1] || 0);
+      const sum = {}, daily = {};
+      counts.forEach((flat, i) => {
+        for (let j = 0; j + 1 < (flat || []).length; j += 2) {
+          if (!flat[j].startsWith(p + "|")) continue;
+          const k = flat[j].slice(p.length + 1), v = Number(flat[j + 1] || 0);
+          sum[k] = (sum[k] || 0) + v;
+          (daily[days[i]] = daily[days[i]] || {})[k] = v;
+        }
+      });
       const stats = { views: sum.view || 0, perQuestion: Array.from({ length: NQ }, (_, k) => sum[`q${k + 1}`] || 0), completed: sum.done || 0 };
       stats.completionRate = stats.views ? Math.round((stats.completed / stats.views) * 1000) / 10 : null;
 
@@ -64,7 +71,7 @@ export default async function handler(req, res) {
         res.setHeader("Content-Disposition", `attachment; filename="survey-${p}-${etDay()}.csv"`);
         return res.status(200).send("\uFEFF" + lines.join("\n"));
       }
-      return res.status(200).json({ ok: true, product: p, stats, responses });
+      return res.status(200).json({ ok: true, product: p, stats, daily, questions: NQ, responses });
     } catch (e) {
       return res.status(500).json({ ok: false, error: e.message });
     }
