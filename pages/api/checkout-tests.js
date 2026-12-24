@@ -141,7 +141,7 @@ export default async function handler(req, res) {
       }
       const [A, B] = variants;
       tests.push({
-        key: t.key, title: t.title, mode: process.env[t.env] || "50", currency: "USD",
+        key: t.key, title: t.title, mode: process.env[t.env] || "off", currency: "USD",
         variants, probBBetter: probBetter(A.orders, A.visitors, B.orders, B.visitors),
       });
     }
