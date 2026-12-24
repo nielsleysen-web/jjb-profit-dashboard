@@ -31,7 +31,7 @@ export const config = { matcher: ["/((?!_next/|api/|favicon.ico|checkout/|.*\\..
    doen niet mee. */
 const AB_COOKIE = "jj_ab";
 /* A/B-test offers Ear Care Drops (21 dec 2026): A = 1x / 2x / 3x, B = offer F (1x / Buy 2 Get 1 FREE / Buy 3 Get 2 FREE).
-   env JJ_EARCARE_AB: niet gezet / "50" → 50% B (een getal 0–100 = % naar B); "off" → iedereen A, niet gemeten (cookie gewist);
+   env JJ_EARCARE_AB: niet gezet / "off" → iedereen A, niet gemeten (cookie gewist) — test gestopt op 24 dec 2026; een getal 0–100 = % naar B;
    "a" / "b" → iedereen die variant, wél gemeten. ?o=f (of ?o=b) / ?o=a in de link toont B / A zonder cookie (bekijken).
    Cookie jj_ec_ab houdt een bezoeker 30 dagen in dezelfde variant; checkout.js leest de cookie (variant → Shopify-tag
    checkout-ab-ea / checkout-ab-eb, bezoeken → /api/checkout-visit) en de resultaten staan op de Funnels-pagina. */
@@ -39,7 +39,7 @@ const EC_AB_COOKIE = "jj_ec_ab";
 function ecVariant(req, onCheckoutHost) {
   const o = String(req.nextUrl.searchParams.get("o") || "").toLowerCase();
   if (o === "f" || o === "b" || o === "a") return { v: o === "a" ? "a" : "b", cookie: null };
-  const mode = String(process.env.JJ_EARCARE_AB || "50").trim().toLowerCase();
+  const mode = String(process.env.JJ_EARCARE_AB || "off").trim().toLowerCase(); // 24 dec 2026: test gestopt, iedereen A
   if (mode === "off") return { v: "a", cookie: req.cookies.get(EC_AB_COOKIE) ? "clear" : null };
   if (!onCheckoutHost) return { v: "a", cookie: null };
   if (mode === "a" || mode === "b") return { v: mode, cookie: "set" };
