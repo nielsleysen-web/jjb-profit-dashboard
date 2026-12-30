@@ -16,8 +16,8 @@ html,body{height:auto}
 body,body.ec{background:#fff!important;font-family:var(--font);color:var(--slate)}
 .ec-hide{display:none!important}
 /* bovenbalk */
-.ec-sale{background:linear-gradient(90deg,#0F3B22 0%,#3A2A1E 45%,#9C1C1C 100%);color:#fff;text-align:center;padding:9px 12px;font-size:13px;font-weight:700;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
-.ec-sale .t1{background:#FFA3A6;color:#4A0E10;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:800;letter-spacing:.06em}
+.ec-sale{background:radial-gradient(circle at 4% 32%,rgba(248,220,124,.95) 0 1.6px,transparent 2.2px),radial-gradient(circle at 11% 74%,rgba(255,255,255,.75) 0 1.1px,transparent 1.7px),radial-gradient(circle at 19% 20%,rgba(248,220,124,.8) 0 1.2px,transparent 1.8px),radial-gradient(circle at 27% 82%,rgba(248,220,124,.9) 0 1.5px,transparent 2.1px),radial-gradient(circle at 73% 18%,rgba(248,220,124,.9) 0 1.5px,transparent 2.1px),radial-gradient(circle at 81% 78%,rgba(255,255,255,.75) 0 1.1px,transparent 1.7px),radial-gradient(circle at 89% 26%,rgba(248,220,124,.8) 0 1.2px,transparent 1.8px),radial-gradient(circle at 96% 70%,rgba(248,220,124,.95) 0 1.6px,transparent 2.2px),linear-gradient(90deg,#070B24 0%,#1A1650 50%,#070B24 100%);color:#fff;text-align:center;padding:9px 12px;font-size:13px;font-weight:700;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+.ec-sale .t1{background:linear-gradient(100deg,#F8DC7C,#D9A31F);color:#2B1B00;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:800;letter-spacing:.06em}
 .ec-sale .t2{border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.14);border-radius:4px;padding:2px 8px;font-size:13px;font-weight:800}
 .ec-sale small{font-weight:400;font-size:11.5px;opacity:.9}
 .ec-head{max-width:640px;margin:0 auto;padding:18px 20px;display:flex;justify-content:space-between;align-items:center}
@@ -149,6 +149,8 @@ section{margin-top:18px}
 /* Offer F (?o=f) */
 .ec-f .offer[data-k="2"] .of-badge,.ec-f .offer[data-k="3"] .of-badge{background:linear-gradient(100deg,#1FA35A,#12813F)}
 .ec-f .offer[data-k="5"] .of-badge{background:linear-gradient(100deg,var(--pink1),var(--pink2))}
+/* NYE (30 dec 2026): alle offer-labels in de kleuren van de banner */
+.offer[data-k] .of-badge,.ec-f .offer[data-k] .of-badge{background:linear-gradient(100deg,#1A1650,#070B24);color:#F8DC7C;box-shadow:0 0 0 1px #D9A31F}
 .ec-f .of-img{width:60px;height:60px}
 .ec-sale{flex-wrap:nowrap!important;white-space:nowrap}
 @media (max-width:640px){.ec-sale{font-size:min(13.5px,3.3vw)!important;gap:6px!important;padding:10px 6px!important}.ec-sale .t1{font-size:min(11.5px,2.8vw)!important;padding:3px 6px!important}.ec-sale .t2{font-size:min(13.5px,3.3vw)!important;padding:2px 6px!important}}
@@ -177,7 +179,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
 </head>
 <body class="ec" data-step="1">
 
-<div class="ec-sale"><span class="t1">CHRISTMAS SALE</span><span class="t2">55% OFF</span><span>Give More. Save More.</span><small>Holiday savings are here for a limited time.</small></div>
+<div class="ec-sale"><span class="t1">NYE DISCOUNT</span><span class="t2">55% OFF</span><span>Give More. Save More.</span><small>Holiday savings are here for a limited time.</small></div>
 <header class="ec-head">
   <img src="https://cdn.shopify.com/s/files/1/0901/0606/9258/files/Layer_1.png?v=1749455114" alt="Just Jenny">
   <div class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#111" d="M6 10V7a6 6 0 0 1 12 0v3h1.500A1.500 1.500 0 0 1 21 11.500v9A1.500 1.500 0 0 1 19.500 22h-15A1.500 1.500 0 0 1 3 20.500v-9A1.500 1.500 0 0 1 4.500 10zm2.500 0h7V7a3.500 3.500 0 0 0-7 0z"/></svg><span id="ec-l-secure">SECURE CHECKOUT</span></div>
@@ -213,8 +215,8 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
           <h2>Choose your offer</h2>
           <div class="offer-list" role="radiogroup">
             <label class="offer" data-k="1"><input type="radio" name="offer" value="1"><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-1.webp" alt=""><span class="of-t"><b>1x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b><span class="of-save js-of-save"></span></span></label>
-            <label class="offer selected" data-k="2"><input type="radio" name="offer" value="2" checked><span class="of-badge">MOST POPULAR</span><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-2.webp" alt=""><span class="of-t"><b>2x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b><span class="of-save js-of-save"></span></span></label>
-            <label class="offer" data-k="3"><input type="radio" name="offer" value="3"><span class="of-badge">BEST OFFER</span><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-3.webp" alt=""><span class="of-t"><b>3x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b><span class="of-save js-of-save"></span></span></label>
+            <label class="offer selected" data-k="2"><input type="radio" name="offer" value="2" checked><span class="of-badge">NYE DISCOUNT</span><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-2.webp" alt=""><span class="of-t"><b>2x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b><span class="of-save js-of-save"></span></span></label>
+            <label class="offer" data-k="3"><input type="radio" name="offer" value="3"><span class="of-badge">NYE DISCOUNT</span><span class="of-radio"></span><img class="of-img" src="https://shop.getjustjenny.com/hearback-pdp/assets/ec-3.webp" alt=""><span class="of-t"><b>3x Ear Care Drops</b><span class="js-of-sub"></span></span><span class="of-p"><s class="js-of-was"></s><b class="js-of-price"></b><span class="of-save js-of-save"></span></span></label>
           </div>
         </section>
 
@@ -452,7 +454,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
   // Offer F (?o=f): kaart 2 = Buy 2 Get 1 FREE (bundel 3), kaart 3 = Buy 3 Get 2 FREE (bundel 5), eigen foto's van 60px
   if (typeof EAR_F !== 'undefined' && EAR_F) {
     B.classList.add('ec-f');
-    var F = [['1', '1x Ear Care Drops', ''], ['3', 'Buy 2, Get 1 FREE', 'MOST POPULAR'], ['5', 'Buy 3, Get 2 FREE', 'BEST OFFER']];
+    var F = [['1', '1x Ear Care Drops', ''], ['3', 'Buy 2, Get 1 FREE', 'NYE DISCOUNT'], ['5', 'Buy 3, Get 2 FREE', 'NYE DISCOUNT']];
     qa('.offer').forEach(function (o, i) {
       var f = F[i]; if (!f) return;
       o.dataset.k = f[0];
