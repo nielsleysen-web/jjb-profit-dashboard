@@ -39,7 +39,7 @@ const EC_AB_COOKIE = "jj_ec_ab";
 function ecVariant(req, onCheckoutHost) {
   const o = String(req.nextUrl.searchParams.get("o") || "").toLowerCase();
   if (o === "f" || o === "b" || o === "a") return { v: o === "a" ? "a" : "b", cookie: null };
-  const mode = String(process.env.JJ_EARCARE_AB || "off").trim().toLowerCase(); // 24 dec 2026: test gestopt, iedereen A
+  const mode = String(process.env.JJ_EARCARE_AB || "50").trim().toLowerCase(); // 30 dec 2026: nieuwe test, B = offer G (1 flesje of 2 flesjes + cadeaus), 50/50
   if (mode === "off") return { v: "a", cookie: req.cookies.get(EC_AB_COOKIE) ? "clear" : null };
   if (!onCheckoutHost) return { v: "a", cookie: null };
   if (mode === "a" || mode === "b") return { v: mode, cookie: "set" };
