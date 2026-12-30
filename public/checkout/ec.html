@@ -152,6 +152,23 @@ section{margin-top:18px}
 /* NYE (30 dec 2026): alle offer-labels in de kleuren van de banner */
 .offer[data-k] .of-badge,.ec-f .offer[data-k] .of-badge{background:linear-gradient(100deg,#1A1650,#070B24);color:#F8DC7C;box-shadow:0 0 0 1px #D9A31F}
 .ec-f .of-img{width:60px;height:60px}
+/* Offer G (variant B sinds 30 dec 2026): 1 flesje of 2 flesjes + cadeaus, in het groen van het flesje */
+.ec-g .offer{border-color:#1F5A33}
+.ec-g .offer.selected{border-color:#1F5A33;box-shadow:0 0 0 1.5px #1F5A33;background:#F4F8F3}
+.ec-g .of-radio{border-color:#8FA295}.ec-g .offer.selected .of-radio{border-color:#1F5A33}.ec-g .offer.selected .of-radio:after{background:#1F5A33}
+.ec-g .offer[data-k="2"]{display:block;padding:0;background:#fff}
+.ec-g .of-head{display:flex;align-items:center;gap:12px;padding:16px 12px 10px;border-radius:8.5px 8.5px 0 0}
+.ec-g .offer[data-k="2"].selected .of-head{background:#F4F8F3}
+.ec-g .of-gifts{display:block;background:#1F5A33;color:#fff;border-radius:0 0 8.5px 8.5px}
+.ec-g .of-gr{display:flex;align-items:center;gap:11px;padding:8px 12px;border-top:1px solid rgba(255,255,255,.18);font-size:13.5px}
+.ec-g .of-gr:first-child{border-top:0}
+.ec-g .of-gr img{width:38px;height:38px;border-radius:8px;background:#F6F0E4;object-fit:cover;flex:none}
+.ec-g .of-gr .gt{flex:1;min-width:0;font-weight:600;color:#fff}.ec-g .of-gr .gt b{display:inline;color:#F2DDB0;font-weight:800;font-size:inherit}
+.ec-g .of-gr s{font-size:12.5px;color:#E9DCC3;opacity:.85;white-space:nowrap}
+.ec-g .of-lock{display:none;padding:10px 12px;text-align:center;font-size:12.5px;font-weight:600;border-top:1px solid rgba(255,255,255,.18)}
+.ec-g .offer[data-k="2"]:not(.selected) .of-gifts{background:#8FA295}.ec-g .offer[data-k="2"]:not(.selected) .of-gr{opacity:.72}
+.ec-g .offer[data-k="2"]:not(.selected) .of-gr .gt b{color:#fff}.ec-g .offer[data-k="2"]:not(.selected) .of-lock{display:block}
+@media (max-width:640px){.ec-g .of-gr{font-size:12.5px;padding:7px 10px;gap:9px}.ec-g .of-gr img{width:34px;height:34px}.ec-g .ec-sale{font-size:min(13.5px,2.65vw)!important;gap:5px!important;padding:10px 5px!important}.ec-g .ec-sale .t1{font-size:min(11.5px,2.35vw)!important;padding:3px 5px!important}.ec-g .ec-sale .t2{font-size:min(13.5px,2.65vw)!important;padding:2px 5px!important}}
 .ec-sale{flex-wrap:nowrap!important;white-space:nowrap}
 @media (max-width:640px){.ec-sale{font-size:min(13.5px,3.3vw)!important;gap:6px!important;padding:10px 6px!important}.ec-sale .t1{font-size:min(11.5px,2.8vw)!important;padding:3px 6px!important}.ec-sale .t2{font-size:min(13.5px,3.3vw)!important;padding:2px 6px!important}}
 /* extra foto- en tekstvakken (online bewerker) */
@@ -446,7 +463,7 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
   </div>
 </template>
 
-<script src="/checkout/assets/checkout.js?v=96"></script>
+<script src="/checkout/assets/checkout.js?v=97"></script>
 <script>
 /* Stappen + aanbiedingen (bovenop checkout.js) */
 (function () {
@@ -464,7 +481,37 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
       var bd = o.querySelector('.of-badge'); if (bd) bd.textContent = f[2];
     });
   }
+  // Offer G (variant B, ?o=g): 1 flesje (+ verzending) of 2 flesjes met cadeaus en gratis verzending. Bedragen = PACKS_EARCARE_G / lib/checkout.js (earcareb)
+  var G = typeof EAR_G !== 'undefined' && EAR_G;
+  function m0(c) { return money(c).replace(/[.,]00(?=\D*$)/, ''); } // ronde bedragen zonder ,00
+  if (G) {
+    B.classList.add('ec-g');
+    var GA = 'https://shop.getjustjenny.com/earcare-checkout/assets/gifts/';
+    var os = qa('.offer'); if (os[2]) os[2].remove();
+    var t2 = q('.ec-sale .t2'); if (t2) t2.textContent = '55% OFF + 3 FREE GIFTS';
+    var big = os[1];
+    if (big && !big.querySelector('.of-head')) {
+      var head = document.createElement('span'); head.className = 'of-head';
+      [].slice.call(big.childNodes).forEach(function (n) { if (n.nodeType === 1 && (n.tagName === 'INPUT' || n.classList.contains('of-badge'))) return; head.appendChild(n); });
+      big.appendChild(head);
+      var gifts = document.createElement('span'); gifts.className = 'of-gifts';
+      gifts.innerHTML = [['drop-seal-ear-plugs', 'Drop-Seal Ear Plugs', 3900], ['secret-gift', 'Secret Gift', 1500], ['free-shipping', 'Shipping', 495]].map(function (g) {
+        return '<span class="of-gr"><img src="' + GA + g[0] + '-thumb.webp" alt=""><span class="gt">+ <b>FREE</b> ' + g[1] + '</span><s>' + m0(g[2]) + '</s></span>';
+      }).join('') + '<span class="of-lock">\uD83D\uDD12 Choose 2 bottles to unlock <b>' + m0(5800) + '</b> in free extras</span>';
+      big.appendChild(gifts);
+    }
+  }
   function fillOffers() {
+    if (G) {
+      qa('.offer').forEach(function (o) {
+        var p = PACKS[o.dataset.k]; if (!p) return;
+        o.querySelector('.js-of-was').textContent = m0(p.compare);
+        o.querySelector('.js-of-price').textContent = m0(p.amount);
+        o.querySelector('.js-of-sub').textContent = o.dataset.k === '1' ? '+ ' + money(SHIP.flat495.cents) + ' shipping' : '2 bottles + 3 Gifts';
+        o.querySelector('.js-of-save').textContent = 'Save ' + m0(p.save);
+      });
+      return;
+    }
     qa('.offer').forEach(function (o) {
       var p = PACKS[o.dataset.k]; if (!p) return;
       var n = parseInt(o.dataset.k, 10);
@@ -481,6 +528,27 @@ body.ec[data-step="2"] .ec-s1{display:none!important}
     try {
       qa('.js-ec-save').forEach(function (el) { el.textContent = money(P.save); });
       qa('.js-ec-qty').forEach(function (el) { el.textContent = pack; });
+      if (G) {
+        // verzending: bedrag tonen bij 1 flesje, FREE bij de bundel; totaal altijd inclusief verzending
+        var sc = shipCents();
+        qa('[id="ec-l-free"]').forEach(function (el) { el.hidden = sc > 0; });
+        qa('.js-shipping').forEach(function (el) { el.hidden = !(sc > 0); el.classList.remove('t-muted'); el.textContent = money(sc); });
+        qa('.js-total').forEach(function (el) { el.textContent = money(totalCents()); });
+        qa('.js-compare').forEach(function (el) { el.textContent = m0(P.compare); });
+        qa('.js-ec-save').forEach(function (el) { el.textContent = m0(P.save); });
+        // cadeauregels in het overzicht: alleen bij de bundel
+        var want = !!(P.gifts && P.gifts.length);
+        qa('.js-summary-slot').forEach(function (slot) {
+          var rows = [].slice.call(slot.querySelectorAll('.jj-gift-line'));
+          if (want && !rows.length) {
+            var after = slot.querySelector('.prod-row');
+            P.gifts.forEach(function (g) { if (!after) return; var r = document.createElement('div'); r.className = 'prod-row jj-gift-line';
+              r.innerHTML = '<div class="prod-thumb"><img src="' + g.img + '" alt="" style="object-fit:cover;background:#fff"><span class="qty-badge">1</span></div><div class="prod-info"><div class="prod-name">' + g.name + '</div><div class="prod-variant">' + g.sub + '</div></div><div class="prod-price"><span class="compare">' + m0(g.value) + '</span><span class="actual"><span style="color:#1F5A33;font-weight:700">FREE</span></span></div>';
+              after.parentNode.insertBefore(r, after.nextSibling); after = r; });
+          }
+          rows.forEach(function (r) { r.style.display = want ? '' : 'none'; });
+        });
+      }
     } catch (e) {}
   };
   function err(msg) { var b = q('#ec-err1'); b.textContent = msg || ''; b.hidden = !msg; }

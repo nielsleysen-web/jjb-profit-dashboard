@@ -30,7 +30,7 @@ export default async function handler(req, res) {
       paid: sub.status === "ACTIVE",
       created,
       qty: bundle.qty,
-      product: product.key,
+      product: product.aliasOf || product.key,
       bundleLabel: bundle.label,
       gift: !!bundle.gift,
       bundlePrice: bundle.price,

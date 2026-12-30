@@ -39,7 +39,7 @@ const TESTS = [
     env: "JJ_EARCARE_AB",
     variants: [
       { id: "a", code: "ea", label: "A · current", sub: "1x $29.95 · 2x $39.95 · 3x $49.95" },
-      { id: "b", code: "eb", label: "B · offer F", sub: "1x $29.95 · Buy 2 Get 1 FREE $49.95 · Buy 3 Get 2 FREE $59.95" },
+      { id: "b", code: "eb", label: "B · 2 options + gifts", sub: "1x $29 + $4.95 shipping · 2x $49 with Drop-Seal Ear Plugs + Secret Gift + free shipping" }, // tot 23 dec 2026 was B "offer F" (Buy 2 Get 1 FREE)
     ],
   },
 ];

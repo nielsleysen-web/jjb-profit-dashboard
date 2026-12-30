@@ -51,12 +51,14 @@ const EAR = PRODUCT_KEY === 'earcare'; // Ear Care Drops (2 stappen, eenmalig)
 const EAR_AB = (() => {
   if (!EAR) return '';
   const o = (new URLSearchParams(location.search).get('o') || '').toLowerCase();
-  if (o === 'f' || o === 'b') return 'eb';
+  if (o === 'g' || o === 'f' || o === 'b') return 'eb';
   if (o === 'a') return 'ea';
   const m = document.cookie.match(/(?:^|;\s*)jj_ec_ab=(a|b)(?:;|$)/);
   return m ? 'e' + m[1] : '';
 })();
-const EAR_F = EAR_AB === 'eb';
+const EAR_F = false; // offer F (Buy 2 Get 1 FREE) is gestopt op 24 dec 2026
+const EAR_G = EAR_AB === 'eb'; // variant B sinds 30 dec 2026: offer G (1 flesje + verzending, of 2 flesjes + cadeaus); bekijken met ?o=g
+const API_PRODUCT = EAR_G ? 'earcareb' : PRODUCT_KEY; // offer G heeft eigen prijzen, verzending en cadeaus op de server (lib/checkout.js → earcareb)
 /* A/B-test 3D Secure: de aparte links checkout.getjustjenny.com/3ds, /lubrisense/3ds, /magnesium/3ds en /emorroidi/3ds
    (of ?ab=3ds) → debit- en prepaidkaarten krijgen bij de eerste betaling een verplichte 3DS-bevestiging.
    De gewone links werken exact zoals voorheen. */
@@ -372,6 +374,14 @@ const PACKS_EARCARE_F = {
   3: { label: 'Buy 2 Get 1 FREE (3 bottles)', amount: 4995, compare: 18000, save: 13005, savePct: 72, img: ECF + 'ec-f-3.webp', gifts: [] },
   5: { label: 'Buy 3 Get 2 FREE (5 bottles)', amount: 5995, compare: 30000, save: 24005, savePct: 80, img: ECF + 'ec-f-5.webp', gifts: [] },
 };
+// Offer G (variant B sinds 30 dec 2026). Bedragen, verzending en cadeaus = lib/checkout.js → earcareb
+const ECG = 'https://shop.getjustjenny.com/earcare-checkout/assets/gifts/';
+const EC_PLUGS = { name: 'Drop-Seal Ear Plugs', sub: 'Free gift with your order', value: 3900, img: ECG + 'drop-seal-ear-plugs-thumb.webp' };
+const EC_SECRET = { name: 'Secret Gift', sub: 'Free gift with your order', value: 1500, img: ECG + 'secret-gift-thumb.webp' };
+const PACKS_EARCARE_G = {
+  1: { label: '1x Ear Care Drops', amount: 2900, compare: 6000, save: 3100, savePct: 52, img: ECA + 'ec-1.webp', gifts: [], ship: 'flat495', refillShip: 495 },
+  2: { label: '2x Ear Care Drops', amount: 4900, compare: 17800, save: 12900, savePct: 72, img: ECA + 'ec-2.webp', gifts: [EC_PLUGS, EC_SECRET], ship: 'free' },
+};
 const SPA = 'https://shop.getjustjenny.com/smoothpatches/assets/';
 const SP_EBOOK = { name: 'Principles of Skin Health E-Guide', sub: 'Free gift with your order', value: 990, img: SPA + 'gift-book.webp' };
 const SP_SECRET = { name: 'Secret Gift', sub: 'Free gift with your order', value: 2499, img: SPA + 'gift-secret.webp' };
@@ -381,11 +391,12 @@ const PACKS_SMOOTHPATCHES = {
   3: { label: '2x MicroNeedle Skin Patches', amount: 3995, compare: 11600, save: 7605, savePct: 66, img: SPA + 'offer-2.webp', gifts: [SP_EBOOK, SP_SECRET] },
   5: { label: '3x MicroNeedle Skin Patches', amount: 5995, compare: 17400, save: 11405, savePct: 66, img: SPA + 'offer-3.webp', gifts: [SP_EBOOK, SP_SECRET, SP_XL] },
 };
-const PACKS = EAR ? (EAR_F ? PACKS_EARCARE_F : PACKS_EARCARE) : PRODUCT_KEY === 'glutathione' ? PACKS_GLUTATHIONE : PRODUCT_KEY === 'smoothpatches' ? PACKS_SMOOTHPATCHES : PRODUCT_KEY === 'hemorrhoidsb' ? PACKS_HEMORRHOIDS_B : PRODUCT_KEY === 'hemorrhoids' ? PACKS_HEMORRHOIDS : PRODUCT_KEY === 'cayenne' ? PACKS_CAYENNE : PRODUCT_KEY === 'sageleaf' ? PACKS_SAGELEAF : PRODUCT_KEY === 'pumpkinoil' ? PACKS_PUMPKINOIL : PRODUCT_KEY === 'ceylon' ? PACKS_CEYLON : PRODUCT_KEY === 'lubrisense' ? PACKS_LUBRISENSE : PRODUCT_KEY === 'magnesium' ? PACKS_MAGNESIUM : PRODUCT_KEY === 'emorroidi' ? PACKS_EMORROIDI : PRODUCT_KEY === 'urinapatches' ? PACKS_URINAPATCHES : PRODUCT_KEY === 'pumpkinseed' ? PACKS_PUMPKINSEED : PACKS_NEUROTONE;
+const PACKS = EAR ? (EAR_G ? PACKS_EARCARE_G : EAR_F ? PACKS_EARCARE_F : PACKS_EARCARE) : PRODUCT_KEY === 'glutathione' ? PACKS_GLUTATHIONE : PRODUCT_KEY === 'smoothpatches' ? PACKS_SMOOTHPATCHES : PRODUCT_KEY === 'hemorrhoidsb' ? PACKS_HEMORRHOIDS_B : PRODUCT_KEY === 'hemorrhoids' ? PACKS_HEMORRHOIDS : PRODUCT_KEY === 'cayenne' ? PACKS_CAYENNE : PRODUCT_KEY === 'sageleaf' ? PACKS_SAGELEAF : PRODUCT_KEY === 'pumpkinoil' ? PACKS_PUMPKINOIL : PRODUCT_KEY === 'ceylon' ? PACKS_CEYLON : PRODUCT_KEY === 'lubrisense' ? PACKS_LUBRISENSE : PRODUCT_KEY === 'magnesium' ? PACKS_MAGNESIUM : PRODUCT_KEY === 'emorroidi' ? PACKS_EMORROIDI : PRODUCT_KEY === 'urinapatches' ? PACKS_URINAPATCHES : PRODUCT_KEY === 'pumpkinseed' ? PACKS_PUMPKINSEED : PACKS_NEUROTONE;
 // Verzendopties — moeten gelijk zijn aan SHIPPING in lib/checkout.js
 const SHIP = {
   free:    { cents: 0,   title: T.shipFree },
   insured: { cents: 395, title: T.shipInsured },
+  flat495: { cents: 495, title: 'Standard shipping' }, // Ear Care offer G, 1 flesje (vast, afgedwongen op de server)
 };
 const PROVINCES = { AG:'Agrigento',AL:'Alessandria',AN:'Ancona',AO:'Aosta',AR:'Arezzo',AP:'Ascoli Piceno',AT:'Asti',AV:'Avellino',BA:'Bari',BT:'Barletta-Andria-Trani',BL:'Belluno',BN:'Benevento',BG:'Bergamo',BI:'Biella',BO:'Bologna',BZ:'Bolzano',BS:'Brescia',BR:'Brindisi',CA:'Cagliari',CL:'Caltanissetta',CB:'Campobasso',CE:'Caserta',CT:'Catania',CZ:'Catanzaro',CH:'Chieti',CO:'Como',CS:'Cosenza',CR:'Cremona',KR:'Crotone',CN:'Cuneo',EN:'Enna',FM:'Fermo',FE:'Ferrara',FI:'Firenze',FG:'Foggia',FC:'Forlì-Cesena',FR:'Frosinone',GE:'Genova',GO:'Gorizia',GR:'Grosseto',IM:'Imperia',IS:'Isernia',SP:'La Spezia',AQ:"L'Aquila",LT:'Latina',LE:'Lecce',LC:'Lecco',LI:'Livorno',LO:'Lodi',LU:'Lucca',MC:'Macerata',MN:'Mantova',MS:'Massa-Carrara',MT:'Matera',ME:'Messina',MI:'Milano',MO:'Modena',MB:'Monza e Brianza',NA:'Napoli',NO:'Novara',NU:'Nuoro',OR:'Oristano',PD:'Padova',PA:'Palermo',PR:'Parma',PV:'Pavia',PG:'Perugia',PU:'Pesaro e Urbino',PE:'Pescara',PC:'Piacenza',PI:'Pisa',PT:'Pistoia',PN:'Pordenone',PZ:'Potenza',PO:'Prato',RG:'Ragusa',RA:'Ravenna',RC:'Reggio Calabria',RE:'Reggio Emilia',RI:'Rieti',RN:'Rimini',RM:'Roma',RO:'Rovigo',SA:'Salerno',SS:'Sassari',SV:'Savona',SI:'Siena',SR:'Siracusa',SO:'Sondrio',SU:'Sud Sardegna',TA:'Taranto',TE:'Teramo',TR:'Terni',TO:'Torino',TP:'Trapani',TN:'Trento',TV:'Treviso',TS:'Trieste',UD:'Udine',VA:'Varese',VE:'Venezia',VB:'Verbano-Cusio-Ossola',VC:'Vercelli',VR:'Verona',VV:'Vibo Valentia',VI:'Vicenza',VT:'Viterbo' };
 const COUNTRIES = IS_US ? { US: 'United States', CA: 'Canada', GB: 'United Kingdom', AU: 'Australia', NZ: 'New Zealand' }
@@ -410,7 +421,7 @@ let P = PACKS[pack];
 // fire here on page parse — removed: it double-counted IC and muddied the signal
 // sent to Meta's optimizer.)
 
-let shipMethod = EAR ? 'free' : 'insured'; // standaard: Express 3,95 €
+let shipMethod = EAR ? (P.ship || 'free') : 'insured'; // standaard: Express 3,95 €
 let promo = null; // { code, percent_off, amount_off, duration }
 
 const $ = (s, r) => (r || document).querySelector(s);
@@ -440,7 +451,7 @@ function bumpCents() { return BUMP && bumpOn ? BUMP.price : 0; }
 function totalCents() { return P.amount + shipCents() + insCents() + bumpCents() - discountCents(); }
 // Wat de membership daarna kost: vol bedrag, tenzij de kortingscode "forever" geldt
 function renewalCents() {
-  const M = CONFIG.REFILL ? P.amount : CONFIG.MEMBERSHIP_CENTS; // refill: de bundel zelf, elke 28 dagen
+  const M = CONFIG.REFILL ? P.amount + (P.refillShip || 0) : CONFIG.MEMBERSHIP_CENTS; // refill: de bundel zelf, elke 28 dagen
   if (!promo || promo.duration !== 'forever') return M;
   if (promo.amount_off) return Math.max(0, M - promo.amount_off);
   if (promo.percent_off) return Math.round(M * (100 - promo.percent_off) / 100);
@@ -507,7 +518,7 @@ function renderSummaries() {
     if (P.gifts) { let after = slot.querySelector('.prod-row'); P.gifts.forEach(g => { if (!after) return; const r = document.createElement('div'); r.className = 'prod-row jj-gift-line';
       r.innerHTML = '<div class="prod-thumb"><img src="' + g.img + '" alt="" style="object-fit:cover;background:#fff"><span class="qty-badge">1</span></div>'
         + '<div class="prod-info"><div class="prod-name">' + g.name + '</div><div class="prod-variant">' + g.sub + '</div></div>'
-        + '<div class="prod-price">' + (g.value ? '<span class="compare">' + money(g.value) + '</span>' : '') + '<span class="actual"><span style="color:' + (HEMO ? '#3440CF' : SKP ? '#1F6F5F' : GLU ? '#6B1A26' : '#8E1B20') + ';font-weight:700">FREE</span></span></div>';
+        + '<div class="prod-price">' + (g.value ? '<span class="compare">' + money(g.value) + '</span>' : '') + '<span class="actual"><span style="color:' + (EAR ? '#1F5A33' : HEMO ? '#3440CF' : SKP ? '#1F6F5F' : GLU ? '#6B1A26' : '#8E1B20') + ';font-weight:700">FREE</span></span></div>';
       after.parentNode.insertBefore(r, after.nextSibling); after = r; }); }
     // UrinaPatches: vertrouwensblok (garanties + Trustpilot-reviews) i.p.v. de vinkjes
     const tb = trustBlock(); const st = slot.querySelector('.sum-trust');
@@ -1085,7 +1096,7 @@ function mountExpress(grp, target, pm, layout) {
       shippingAddressRequired: true,
       allowedShippingCountries: ALLOWED_COUNTRIES,
       // eerste optie = voorgeselecteerd in Apple Pay / Google Pay — volg de keuze in het formulier
-      shippingRates: shipMethod === 'insured' ? [insured, free] : [free, insured],
+      shippingRates: P.ship ? [P.ship === 'flat495' ? { id: 'flat495', displayName: SHIP.flat495.title, amount: SHIP.flat495.cents } : free] : shipMethod === 'insured' ? [insured, free] : [free, insured],
     });
   });
   expressCheckout.on('shippingratechange', (e) => {
@@ -1208,7 +1219,7 @@ function initPayPal() {
         const r = await fetch('/api/paypal/create-subscription', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            pack, product: PRODUCT_KEY, ship_method: shipMethod, insurance: insCents() > 0, checkout_ab: AB_VARIANT || undefined, track: attribution(), ...(LOCAL_CUR ? { currency: LOCAL_CUR } : {}),
+            pack, product: API_PRODUCT, ship_method: shipMethod, insurance: insCents() > 0, checkout_ab: AB_VARIANT || undefined, track: attribution(), ...(LOCAL_CUR ? { currency: LOCAL_CUR } : {}),
             bump: bumpCents() > 0, bump_ab: bumpVariant || undefined,
             email: $('#email').value.trim(), name: sh ? sh.name : '', shipping: sh, ...(IS_NL ? { market: 'nl' } : IS_US ? { market: 'us' } : {}),
           }),
@@ -1285,7 +1296,7 @@ function createSubscription(customer) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         pack,
-        product: PRODUCT_KEY,
+        product: API_PRODUCT,
         ...(LOCAL_CUR ? { currency: LOCAL_CUR } : {}),
         ship_method: shipMethod,
         insurance: insCents() > 0,
@@ -1620,6 +1631,7 @@ function startTimer() {
 function setPack(k) {
   if (!PACKS[k]) return;
   pack = k; P = PACKS[k];
+  if (P.ship) shipMethod = P.ship; // offer G: verzending hangt aan de bundel
   $$('.offer').forEach(o => { const r = o.querySelector('input'); const on = !!r && r.value === k; o.classList.toggle('selected', on); if (r) r.checked = on; });
   try { const u = new URL(location.href); u.searchParams.set('b', k); history.replaceState(history.state, '', u.href); } catch (e) {}
   updateAmounts();
@@ -1891,7 +1903,7 @@ function sendStartedCheckout() {
     _sentEmails.add(em);
     fetch('/api/checkout/started', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-      body: JSON.stringify({ email: em, pack, product: PRODUCT_KEY, first_name: ($('#first-name') && $('#first-name').value.trim()) || '', track: attribution(), gift: GIFT, bonus: BONUS, ...(LOCAL_CUR ? { currency: LOCAL_CUR } : {}) }),
+      body: JSON.stringify({ email: em, pack, product: API_PRODUCT, first_name: ($('#first-name') && $('#first-name').value.trim()) || '', track: attribution(), gift: GIFT, bonus: BONUS, ...(LOCAL_CUR ? { currency: LOCAL_CUR } : {}) }),
     }).catch(() => {});
   } catch (e) {}
 }
@@ -1910,7 +1922,7 @@ function sendCheckoutPhone() {
     const name = [($('#first-name') && $('#first-name').value.trim()) || '', ($('#last-name') && $('#last-name').value.trim()) || ''].filter(Boolean).join(' ');
     fetch('/api/checkout/phone', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-      body: JSON.stringify({ email: em, phone: ph, name, product: PRODUCT_KEY }),
+      body: JSON.stringify({ email: em, phone: ph, name, product: API_PRODUCT }),
     }).catch(() => {});
   } catch (e) {}
 }

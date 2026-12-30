@@ -54,7 +54,7 @@ export default async function handler(req, res) {
       paid: inv?.status === "paid",
       created: sub.created,
       qty: bundle.qty,
-      product: product.key,
+      product: product.aliasOf || product.key,
       bundleLabel: bundle.label,
       gift: !!bundle.gift,
       bundlePrice: bundle.price,

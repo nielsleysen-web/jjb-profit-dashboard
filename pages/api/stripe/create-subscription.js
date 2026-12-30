@@ -61,7 +61,7 @@ export default async function handler(req, res) {
     const LP = product.lookupPrefix + (CURRENCY !== currencyOf(product) ? `_${CURRENCY}` : ""); // eigen Stripe-prijzen per munt
     const CS = CURRENCY === "eur" ? "" : `_${CURRENCY}`;
     const SHIP = shippingFor(CURRENCY), INS = insuranceOf(product);
-    const ship = SHIP[b.ship_method] || SHIP.insured;
+    const ship = SHIP[bundle.shipCode] || SHIP[b.ship_method] || SHIP.insured; // bundle.shipCode: vaste verzending per bundel (Ear Care offer G), niet door de klant te kiezen
     const insurance = !product?.noInsurance && (b.insurance === true || b.insurance === "1" || b.insurance === 1); // noInsurance: product zonder verzekering (Cayenne, voorlopig) // verzendverzekering (4,95 €, eenmalig)
     // Order bump (UrinaPatches: Spray Neutralizzante 9,95 €, A/B-test) — alleen voor producten met een bump
     const BUMP = bumpFor(product.key);

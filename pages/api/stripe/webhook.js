@@ -76,7 +76,7 @@ async function createShopifyOrder({ invoice, subscription, customer, paymentInte
   const qty = parseInt(md.qty || md.bundle || "3", 10);
   const product = getProduct(md.product_key); // NeuroTone of LubriSense
   const bundle = product.bundles[qty] || product.bundles[3];
-  const shipCode = refill ? "free" : md.shipping || "insured";
+  const shipCode = refill ? bundle.refillShipCode || "free" : md.shipping || "insured"; // refillShipCode: verzending ook op elke refill (Ear Care offer G, 1 flesje)
   const ship = shippingFor(String(invoice.currency || md.currency || currencyOf(product)).toLowerCase())[shipCode] || SHIPPING.insured;
   const addr = customer?.shipping?.address || customer?.address || {};
   const fullName = customer?.shipping?.name || customer?.name || "";
