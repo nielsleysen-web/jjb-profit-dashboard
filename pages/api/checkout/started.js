@@ -15,7 +15,7 @@
 // Antwoordt altijd snel { ok: true }; fouten blokkeren de checkout nooit.
 import { trackEvent, klaviyoConfigured } from "../../../lib/klaviyo";
 import { bump, redis, storeConfigured } from "../../../lib/portal-store";
-import { getProduct, orderCurrency } from "../../../lib/checkout";
+import { getProduct, orderCurrency, shippingFor } from "../../../lib/checkout";
 
 const CHECKOUT_BASE = process.env.CHECKOUT_URL || "https://checkout.getjustjenny.com/";
 export const RECOVERY_CODE = process.env.CHECKOUT_RECOVERY_CODE || "BENTORNATO20";
@@ -38,7 +38,7 @@ export default async function handler(req, res) {
     const product = getProduct(b.product);
     if (!product.abandoned) return res.status(200).json({ ok: true, skipped: "product" });
     const BUNDLES = product.bundles;
-    const pack = BUNDLES[b.pack] ? String(b.pack) : "3";
+    const pack = BUNDLES[b.pack] ? String(b.pack) : BUNDLES["3"] ? "3" : Object.keys(BUNDLES).pop(); // product zonder bundel 3 (Ear Care offer G): de grootste
     const bundle = BUNDLES[pack];
 
     // Misbruik beperken: max 10 per IP per uur, max 4 per e-mailadres per uur
@@ -91,7 +91,9 @@ export default async function handler(req, res) {
       checkout_url: url.toString(),
       ...(product.abandonedUrl
         ? { currency: cur.toUpperCase(), price_display: disp(bundle.price), compare_display: disp(bundle.compare), bags: bundle.qty,
-            gifts: (bundle.gifts || []).map((g) => g.title.replace(/^FREE\s+/i, "")).join(" + ") }
+            gifts: (bundle.gifts || []).map((g) => g.title.replace(/^FREE\s+/i, "")).join(" + "),
+            // vaste verzendkost van de bundel (Ear Care offer G, 1 flesje): tonen in de mail; leeg = gratis verzending
+            shipping_display: bundle.shipCode && (shippingFor(cur)[bundle.shipCode] || {}).price > 0 ? disp(shippingFor(cur)[bundle.shipCode].price) : "" }
         : { checkout_url_gift: gift.toString(), checkout_url_bonus: bonus.toString(), discount_code: RECOVERY_CODE }),
     }, { value: bundle.price / 100, uniqueId: `checkout-${product.key}-${email}-${slot}` });
     return res.status(200).json({ ok: true });

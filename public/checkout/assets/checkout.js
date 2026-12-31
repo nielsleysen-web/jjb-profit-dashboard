@@ -1900,6 +1900,8 @@ function sendStartedCheckout() {
   try {
     const em = ($('#email') && $('#email').value.trim().toLowerCase()) || '';
     if (!/^\S+@\S+\.\S+$/.test(em) || _sentEmails.has(em)) return;
+    // Ear Care: terug via de abandoned-cart-mail met hetzelfde adres → geen nieuw event (anders start de flow opnieuw)
+    if (EAR && params.get('jj_recover') && em === (params.get('email') || '').trim().toLowerCase()) return;
     _sentEmails.add(em);
     fetch('/api/checkout/started', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
@@ -2137,6 +2139,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (em) {
       em.addEventListener('change', sendStartedCheckout);
       em.addEventListener('blur', sendStartedCheckout);
+      // Ear Care: ook als de klant de pagina verlaat zonder het veld te verlaten (adres is dan al volledig getypt)
+      if (EAR) { window.addEventListener('pagehide', sendStartedCheckout); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sendStartedCheckout(); }); }
       em.addEventListener('blur', sendCheckoutPhone); // telefoon al ingevuld vóór het e-mailadres
     }
     const phoneEl = $('#phone');
