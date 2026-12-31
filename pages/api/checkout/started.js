@@ -75,6 +75,9 @@ export default async function handler(req, res) {
     bonus.searchParams.set("bonus", "1");
     bonus.searchParams.set("gift", "1");
 
+    // Ear Care: link naar de checkout met 2 flesjes + 3 cadeaus (offer G), voor de abandoned-cart-mail; ook voor wie versie A of 1 flesje koos
+    const giftsUrl = product.funnel === "earcare" ? (() => { const g = new URL(url); g.searchParams.set("o", "g"); g.searchParams.set("b", "2"); return g.toString(); })() : "";
+
     // Eén event per adres per half uur (dubbele invoer/verversen telt niet opnieuw)
     const slot = Math.floor(Date.now() / (30 * 60000));
     const eventName = product.abandonedEvent || (product.key === "neurotone" ? "Started Checkout" : `${product.title} Started Checkout`);
@@ -93,7 +96,8 @@ export default async function handler(req, res) {
         ? { currency: cur.toUpperCase(), price_display: disp(bundle.price), compare_display: disp(bundle.compare), bags: bundle.qty,
             gifts: (bundle.gifts || []).map((g) => g.title.replace(/^FREE\s+/i, "")).join(" + "),
             // vaste verzendkost van de bundel (Ear Care offer G, 1 flesje): tonen in de mail; leeg = gratis verzending
-            shipping_display: bundle.shipCode && (shippingFor(cur)[bundle.shipCode] || {}).price > 0 ? disp(shippingFor(cur)[bundle.shipCode].price) : "" }
+            shipping_display: bundle.shipCode && (shippingFor(cur)[bundle.shipCode] || {}).price > 0 ? disp(shippingFor(cur)[bundle.shipCode].price) : "",
+            ...(giftsUrl ? { checkout_url_gifts: giftsUrl } : {}) }
         : { checkout_url_gift: gift.toString(), checkout_url_bonus: bonus.toString(), discount_code: RECOVERY_CODE }),
     }, { value: bundle.price / 100, uniqueId: `checkout-${product.key}-${email}-${slot}` });
     return res.status(200).json({ ok: true });
