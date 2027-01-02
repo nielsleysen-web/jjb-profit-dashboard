@@ -63,12 +63,23 @@ export default function Screen() {
   useEffect(() => { const t = () => setNow(new Date()); t(); const i = setInterval(t, 1000); return () => clearInterval(i); }, []);
   useEffect(() => {
     const k = new URLSearchParams(window.location.search).get("k") || "";
-    let stop = false;
-    const load = () => fetch(`/api/screen${k ? `?k=${encodeURIComponent(k)}` : ""}`)
-      .then((r) => r.json().then((j) => ({ status: r.status, j })))
-      .then(({ status, j }) => { if (stop) return; if (j.success) { setD(j); setErr(""); setOk(!j.stale); } else { setOk(false); if (status === 401) setErr("noaccess"); else if (!d) setErr(j.error || "Error"); } })
-      .catch(() => { if (!stop) setOk(false); })
-      .finally(() => { if (!stop) timer.current = setTimeout(load, 60000); });
+    let stop = false, have = false, refreshing = false;
+    const url = (extra) => `/api/screen?${[k ? `k=${encodeURIComponent(k)}` : "", extra].filter(Boolean).join("&")}`;
+    const get = (extra) => fetch(url(extra)).then((r) => r.text().then((txt) => { let j = null; try { j = JSON.parse(txt); } catch {} return { status: r.status, j }; }));
+    // Abonnementen (Stripe/PayPal) opnieuw ophalen duurt lang → apart, op de achtergrond; het scherm toont intussen de vorige stand
+    const refreshSubs = () => {
+      if (refreshing || stop) return;
+      refreshing = true;
+      get("refresh=1").then(({ j }) => { if (!stop && j && j.success) { have = true; setD(j); setErr(""); setOk(true); } }).catch(() => {}).finally(() => { refreshing = false; });
+    };
+    const load = () => get("")
+      .then(({ status, j }) => {
+        if (stop) return;
+        if (j && j.success) { have = true; setD(j); setErr(""); setOk(!j.stale); if (j.subscriptionsStale) refreshSubs(); }
+        else { setOk(false); if (status === 401) setErr("noaccess"); else if (!have) setErr((j && j.error) || `server answered ${status}`); }
+      })
+      .catch((e) => { if (!stop) { setOk(false); if (!have) setErr(e.message || "no connection"); } })
+      .finally(() => { if (!stop) timer.current = setTimeout(load, have ? 60000 : 15000); });
     load();
     return () => { stop = true; clearTimeout(timer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

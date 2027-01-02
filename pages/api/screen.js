@@ -21,9 +21,10 @@ const CACHE_KEY = "cache:screen:v1";
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 
 // /api/subscriptions in hetzelfde proces aanroepen (zonder HTTP en zonder cookie)
-function subs(range) {
+// stale: de laatste gedeelde cache, hoe oud ook (meteen klaar) · anders: hooguit maxAge oud, zo nodig alles opnieuw ophalen (traag)
+function subs(range, { stale = false, maxAge = 5 * 60000 } = {}) {
   return new Promise((resolve) => {
-    const req = { method: "GET", query: { range }, headers: {}, __internal: true, __maxAge: 5 * 60000 };
+    const req = { method: "GET", query: stale ? { range, stale: "1" } : { range }, headers: {}, __internal: true, __maxAge: maxAge };
     const res = { setHeader() {}, status() { return this; }, json(o) { resolve(o); } };
     Promise.resolve(subscriptionsHandler(req, res)).catch((e) => resolve({ success: false, error: e.message }));
   });
@@ -49,14 +50,23 @@ function day(fe, rb, label) {
   return { label, frontEnd: fe, rebills: rb, revenue, netProfit, margin: revenue > 0 ? r2(netProfit / revenue) : null };
 }
 
-async function build() {
+const within = (p, ms, fallback) => Promise.race([p, new Promise((r) => setTimeout(() => r(typeof fallback === "function" ? fallback() : fallback), ms))]);
+const SUBS_MAX_AGE = 5 * 60000;
+
+// refresh = false: snel (abonnementen uit de laatste cache) · refresh = true: abonnementen opnieuw ophalen bij Stripe/PayPal (kan lang duren)
+async function build(refresh) {
   const { RATES } = await prepareFx();
   const usd = (eur) => toUSD(eur, "EUR", RATES);
   const t = getDateRange("today");
   const yDay = t.prevFrom, y2 = shiftDays(yDay, -1);
-  const [ordersAll, meta, links, sToday, sYest] = await Promise.all([
-    fetchShopifyOrders(y2, t.dateTo), fetchMetaData(y2, t.dateTo), readCampaignLinks(), subs("today"), subs("yesterday"),
-  ]);
+  const TIMEOUT = { success: false, error: "timeout" };
+  const feP = within(Promise.all([fetchShopifyOrders(y2, t.dateTo), fetchMetaData(y2, t.dateTo), readCampaignLinks()]), 40000, null);
+  // Eén zware ophaalronde tegelijk: eerst vandaag, daarna leest gisteren dezelfde (dan verse) cache
+  const sToday = await within(refresh ? subs("today") : subs("today", { stale: true }), refresh ? 50000 : 15000, TIMEOUT);
+  const sYest = await within(subs("yesterday", { stale: true }), 8000, TIMEOUT);
+  const fe = await feP;
+  if (!fe) throw new Error("Shopify/Meta took too long");
+  const [ordersAll, meta, links] = fe;
   // Refill-orders zijn rebills (cash staat bij de abonnementen) → niet dubbel tellen in de front end
   const orders = ordersAll.filter((o) => !(o.tags || []).includes("refill"));
   const dToday = buildDashboard(orders, meta, { dateFrom: t.dateFrom, dateTo: t.dateTo, prevFrom: t.prevFrom, prevTo: t.prevTo, aliases: links.aliases });
@@ -66,7 +76,11 @@ async function build() {
   // Vergelijking met gisteren tot hetzelfde tijdstip (omzet: front end + rebill-cash)
   const prevRevenue = r2((dToday.previous?.revenue || 0) + usd(sToday?.compare?.rebillRevenue || 0));
   today.vsYesterdaySameTime = { revenue: prevRevenue, diff: r2(today.revenue - prevRevenue), frontEndProfit: r2(dToday.previous?.netProfit || 0) };
-  return { success: true, currency: "USD", today, yesterday, subscriptionsOk: !!sToday?.success, subscriptionsAt: sToday?.cachedAt || sToday?.generatedAt || null, updatedAt: new Date().toISOString() };
+  const subsAt = sToday?.success ? sToday.cachedAt || sToday.generatedAt || null : null;
+  const subsAge = subsAt ? Date.now() - Date.parse(subsAt) : null;
+  // subscriptionsStale → het scherm vraagt daarna zelf een verversing aan (?refresh=1)
+  return { success: true, currency: "USD", today, yesterday, subscriptionsOk: !!sToday?.success, subscriptionsAt: subsAt,
+    subscriptionsStale: !sToday?.success || !!sToday.stale && (subsAge == null || subsAge > SUBS_MAX_AGE) || subsAge > SUBS_MAX_AGE, updatedAt: new Date().toISOString() };
 }
 
 export default async function handler(req, res) {
@@ -92,11 +106,12 @@ export default async function handler(req, res) {
     if (!allowed && req.query.k && storeConfigured()) allowed = safeEqual(req.query.k, await redis(["GET", TOKEN_KEY]).catch(() => null));
     if (!allowed) return res.status(401).json({ success: false, error: "No access" });
 
+    const refresh = req.query.refresh === "1";
     // 50 s gedeelde cache: het scherm ververst elke minuut, meerdere schermen delen één berekening
-    if (storeConfigured()) {
+    if (!refresh && storeConfigured()) {
       try { const v = await redis(["GET", CACHE_KEY]); const c = v ? JSON.parse(v) : null; if (c && Date.now() - Date.parse(c.updatedAt) < 50000) return res.status(200).json({ ...c, staff }); } catch {}
     }
-    const out = await build();
+    const out = await build(refresh);
     if (storeConfigured()) { try { await redis(["SET", CACHE_KEY, JSON.stringify(out), "EX", "600"]); } catch {} }
     return res.status(200).json({ ...out, staff });
   } catch (e) {
