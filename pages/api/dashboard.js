@@ -183,6 +183,7 @@ const ORDERS_QUERY = `
         id
         name
         createdAt
+        tags
         currentTotalPriceSet { shopMoney { amount } presentmentMoney { amount currencyCode } }
         currentSubtotalPriceSet { shopMoney { amount } }
         totalShippingPriceSet { shopMoney { amount } }
@@ -956,4 +957,4 @@ export async function writeStore(handle, value) {
   const errs = d?.metaobjectUpsert?.userErrors || [];
   if (errs.length) throw new Error(errs.map((e) => e.message).join(", "));
 }
-export { fetchMetaData, fetchShopifyOrders, readCampaignLinks, productKeywords, normalize, productBaseTitle, localDateStr, shiftDays };
+export { fetchMetaData, fetchShopifyOrders, readCampaignLinks, productKeywords, normalize, productBaseTitle, localDateStr, shiftDays, buildDashboard, getDateRange };

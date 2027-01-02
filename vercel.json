@@ -20,6 +20,9 @@
     },
     "pages/api/daily-metrics.js": {
       "maxDuration": 120
+    },
+    "pages/api/screen.js": {
+      "maxDuration": 60
     }
   },
   "crons": [

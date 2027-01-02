@@ -385,7 +385,8 @@ function droppedAt(m, now) {
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   try {
-    const s = getSession(req);
+    // req.__internal: aanroep vanuit /api/screen in hetzelfde proces (niet via HTTP in te stellen); die route controleert zelf de toegang
+    const s = req.__internal ? { admin: true, finance: true, internal: true } : getSession(req);
     if (!canMembership(s)) return res.status(401).json({ success: false, error: "No access" });
 
     const range = String(req.query.range || "today");
@@ -397,7 +398,7 @@ export default async function handler(req, res) {
 
     // Raw data (Shopify + Stripe + PayPal) comes from a short-lived shared cache: ?cached=1 accepts up to 30 min old
     // (instant first paint), a normal call up to 60 s, ?fresh=1 always live
-    const maxAge = req.query.fresh === "1" ? 0 : req.query.cached === "1" ? 30 * 60000 : 60000;
+    const maxAge = req.__internal && req.__maxAge ? req.__maxAge : req.query.fresh === "1" ? 0 : req.query.cached === "1" ? 30 * 60000 : 60000;
     const allowStale = req.query.stale === "1" && req.query.fresh !== "1"; // eerste weergave van de Membership-pagina: laatste cache, hoe oud ook
     const raw = await loadRaw(maxAge, allowStale);
     const { orders, st, py } = raw;

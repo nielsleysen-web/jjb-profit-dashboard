@@ -124,7 +124,8 @@ export default function App({ Component, pageProps }) {
 
   // Klantpagina's (checkout, ledenportaal): geen dashboard-login, geen menu, meteen renderen (ook server-side)
   const isCustomerPage = router.pathname === "/checkout" || router.pathname.startsWith("/checkout/")
-    || router.pathname === "/portal" || router.pathname.startsWith("/portal/");
+    || router.pathname === "/portal" || router.pathname.startsWith("/portal/")
+    || router.pathname === "/screen"; // ochtendscherm (schermbeveiliging): eigen toegang via een geheime link, geen menu
 
   useEffect(() => {
     if (isCustomerPage) return;
