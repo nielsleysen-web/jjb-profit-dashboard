@@ -44,7 +44,6 @@ const CATEGORIES = [
     perm: "launching",
     items: [
       { href: "/product-launching", label: "Product Pipeline", icon: "🚀" },
-      { href: "/ab-test", label: "A/B Tests", icon: "🧪" },
       { href: "/funnel-metrics", label: "Funnels", icon: "📈" },
       { href: "/surveys", label: "Surveys", icon: "📝", perm: "finance" }, // post-purchase survey (antwoorden met e-mailadressen → alleen finance/admin)
     ],

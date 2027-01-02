@@ -256,7 +256,6 @@ export default function Dashboard() {
     { href: "/subscriptions", title: "Membership", sub: "Rebills & retention", icon: "heart" },
     { href: "/attribution", title: "Ad Attribution", sub: "Which ads bring the sales", icon: "target" },
     { href: "/funnel-metrics", title: "Funnel Metrics", sub: "Visitors per funnel step", icon: "funnel" },
-    { href: "/ab-test", title: "A/B Tests", sub: "Running experiments", icon: "flask" },
   ];
 
   const pill = { display: "inline-flex", alignItems: "center", gap: "6px", background: C.card, border: `1px solid ${C.line}`, borderRadius: "10px", padding: "6px 10px", fontSize: "13px", color: C.ink3 };
