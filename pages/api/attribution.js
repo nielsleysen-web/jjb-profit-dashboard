@@ -148,7 +148,7 @@ async function sendCapiPurchase(order, attrib) {
 
 /* ---------------- Meta ad-level insights (voor het dashboard) ---------------- */
 // Spend per AD (niet per campagne) zodat we per exacte ad ROAS/CPA kunnen tonen.
-const localDateStr = (d) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" });
+const localDateStr = (d) => d.toLocaleDateString("sv-SE", { timeZone: "America/New_York" });
 let adInsightsCache = { key: "", at: 0, data: null };
 
 async function fetchAdInsights(since, until) {

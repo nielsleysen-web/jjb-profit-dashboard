@@ -18,7 +18,7 @@ export const config = { maxDuration: 300 };
 
 const SESSION_SECRET = process.env.SESSION_SECRET || process.env.SHOPIFY_CLIENT_SECRET || "";
 const SHOPIFY_API_VERSION = "2025-01";
-const STORE_TIMEZONE = "Europe/Brussels";
+const STORE_TIMEZONE = "America/New_York"; // Miami-tijd (2 jan 2027; was Europe/Brussels)
 
 /* ---------------- instellingen van het model ---------------- */
 const LOOKBACK_DAYS = 90;          // hoeveel historie we meenemen

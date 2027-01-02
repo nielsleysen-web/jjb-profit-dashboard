@@ -20,7 +20,7 @@ const fmtPct = (v, d = 1) => (v == null ? "—" : `${(v * 100).toFixed(d)}%`);
 const fmtLift = (v) => (v == null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%`);
 const PRESETS = [["1", "Today"], ["2", "Yesterday + today"], ["7", "7 days"], ["14", "14 days"], ["30", "30 days"]];
 const MIN_DAYS = 14, MIN_ORDERS = 100; // advies: zo lang/zoveel laten lopen voor je kiest
-const todayUtc = () => new Date().toISOString().slice(0, 10);
+const todayUtc = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); // Miami-dag
 const daysSince = (d) => Math.floor((Date.parse(`${todayUtc()}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 86400000) + 1;
 async function saveSetting(body) {
   const r = await fetch("/api/ab-test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -43,7 +43,7 @@ function CvrChart({ variants }) {
   const ticks = Array.from({ length: Math.round(nice / stepV) + 1 }, (_, i) => i * stepV);
   const x = (i) => PAD.left + (i / (n - 1)) * iw;
   const y = (v) => PAD.top + ih - (Math.min(v, nice) / nice) * ih;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayUtc();
   const live = pts[n - 1].d === today; // laatste dag is vandaag → nog niet compleet
   const done = live ? n - 1 : n;
   const path = (k, from, to) => pts.slice(from, to).map((p, j) => `${j ? "L" : "M"}${x(from + j).toFixed(1)},${y(p.v[k].cvr).toFixed(1)}`).join(" ");

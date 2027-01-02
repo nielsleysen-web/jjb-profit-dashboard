@@ -102,7 +102,7 @@ async function writeData(handle, value) {
 }
 
 /* ---------------- datums ---------------- */
-const localDateStr = (d) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" });
+const localDateStr = (d) => d.toLocaleDateString("sv-SE", { timeZone: "America/New_York" });
 const shiftDays = (dateStr, n) => {
   const d = new Date(dateStr + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() + n);

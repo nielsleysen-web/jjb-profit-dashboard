@@ -131,12 +131,15 @@ export default async function handler(req, res) {
     kickAttributionScan(req.headers.host);
 
     const isDate = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || "");
-    const today = new Date().toISOString().slice(0, 10);
+    const etDay = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms)); // Miami-dag, zelfde kalender als de tellers
+    const today = etDay(Date.now());
+    // Miami-middernacht van een dag in ms (04:00 of 05:00 UTC, zomer-/wintertijd)
+    const etMidnight = (day) => { const g = Date.parse(`${day}T00:00:00Z`); for (const h of [4, 5]) if (etDay(g + h * 3600000) === day && etDay(g + h * 3600000 - 1) !== day) return g + h * 3600000; return g + 5 * 3600000; };
     let from = isDate(req.query.from) ? req.query.from : null;
     let to = isDate(req.query.to) ? req.query.to : null;
     if (!from || !to) {
       const days = Math.min(92, Math.max(1, parseInt(req.query.days || "30", 10) || 30));
-      to = today; from = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
+      to = today; from = new Date(Date.parse(`${today}T12:00:00Z`) - (days - 1) * 86400000).toISOString().slice(0, 10);
     }
     if (from > to) [from, to] = [to, from];
     if (to > today) to = today;
@@ -166,13 +169,13 @@ export default async function handler(req, res) {
 
     // 2. orders per variant (jjb_pgs op de order) uit de attribution-store
     const store = (await readData("attribution")) || { orders: {} };
-    const sinceMs = Date.parse(`${from}T00:00:00Z`), untilMs = Date.parse(`${to}T23:59:59.999Z`);
+    const sinceMs = etMidnight(from), untilMs = etMidnight(to) + 86400000 + 3600000 - 1;
     const byVid = {};
     for (const o of Object.values(store.orders || {})) {
       if (!o.at) continue;
       const ms = new Date(o.at).getTime();
-      if (ms < sinceMs || ms > untilMs) continue;
-      const d = o.at.slice(0, 10);
+      if (ms < sinceMs || ms > untilMs || etDay(ms) > to) continue;
+      const d = etDay(Date.parse(o.at));
       for (const pg of Array.isArray(o.pgs) ? o.pgs : []) {
         const b = (byVid[pg] = byVid[pg] || { o: 0, r: 0, days: {} });
         b.o += 1; b.r += o.value || 0;

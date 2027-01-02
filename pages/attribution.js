@@ -345,7 +345,7 @@ export default function Attribution() {
         <p style={{ padding: "10px 14px", margin: 0, fontSize: "12px", color: "#8a8d91", borderTop: "1px solid #ebedf0" }}>
           {unattributed.length > 0 && <>⚪ {unattributed.length} order(s) without attribution ({eur(unattributed.reduce((s, o) => s + (o.value || 0), 0))}) — organic, direct, or ads without URL parameters · </>}
           Purchases/Revenue/ROAS/AOV = first-party (jjb-track, exact ad ID) · Budget/Spend/Clicks/CPM/Checkouts = Meta · Last scan:{" "}
-          {data?.lastScanAt ? new Date(data.lastScanAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}
+          {data?.lastScanAt ? new Date(data.lastScanAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" , timeZone: "America/New_York" }) : "—"}
         </p>
       </div>
     </div>

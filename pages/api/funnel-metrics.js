@@ -139,13 +139,16 @@ export default async function handler(req, res) {
 
     // Periode: ?from=YYYY-MM-DD&to=YYYY-MM-DD (vrije range), of ?days=N (laatste N dagen)
     const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || "");
-    const today = new Date().toISOString().slice(0, 10);
+    const etDay = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms)); // Miami-dag, zelfde kalender als de tellers (api/track.js) en de rest van het dashboard
+    const today = etDay(Date.now());
+    // Miami-middernacht van een dag in ms (04:00 of 05:00 UTC, zomer-/wintertijd)
+    const etMidnight = (day) => { const g = Date.parse(`${day}T00:00:00Z`); for (const h of [4, 5]) if (etDay(g + h * 3600000) === day && etDay(g + h * 3600000 - 1) !== day) return g + h * 3600000; return g + 5 * 3600000; };
     let from = isDate(req.query.from) ? req.query.from : null;
     let to = isDate(req.query.to) ? req.query.to : null;
     if (!from || !to) {
       const days = Math.min(92, Math.max(1, parseInt(req.query.days || "7", 10) || 7));
       to = today;
-      from = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
+      from = new Date(Date.parse(`${today}T12:00:00Z`) - (days - 1) * 86400000).toISOString().slice(0, 10);
     }
     if (from > to) { const t = from; from = to; to = t; }
     if (to > today) to = today;
@@ -234,8 +237,8 @@ export default async function handler(req, res) {
 
     // 4. Orders per funnel-host uit de attribution-store (jjb_host op de order)
     const store = (await readData("attribution")) || { orders: {} };
-    const sinceMs = Date.parse(`${from}T00:00:00Z`);
-    const untilMs = Date.parse(`${to}T23:59:59.999Z`);
+    const sinceMs = etMidnight(from);
+    const untilMs = etMidnight(to) + 86400000 + 3600000 - 1; // einde van de Miami-dag (ruim genomen; de dag zelf volgt uit etDay)
     // Product (naam + foto) per funnel-key, gematcht via de links op de funnel-taken in het CRM
     const keyFromUrl = (u) => {
       try {
@@ -266,14 +269,14 @@ export default async function handler(req, res) {
     for (const o of Object.values(store.orders || {})) {
       if (!o.at) continue;
       const t = new Date(o.at).getTime();
-      if (t < sinceMs || t > untilMs) continue;
+      if (t < sinceMs || t > untilMs || etDay(t) > to) continue;
       const h = (o.host || "").toLowerCase();
       if (!h) { noHostOrders += 1; noHostRevenue += o.value || 0; continue; }
       const key = o.path ? `${h}/${String(o.path).toLowerCase()}` : h;
       const tgt = (ordersBy[key] = ordersBy[key] || { orders: 0, revenue: 0, days: {} });
       tgt.orders += 1;
       tgt.revenue += o.value || 0;
-      const d = (o.at || "").slice(0, 10);
+      const d = o.at && Number.isFinite(Date.parse(o.at)) ? etDay(Date.parse(o.at)) : "";
       const dd = (tgt.days[d] = tgt.days[d] || { o: 0, r: 0 });
       dd.o += 1;
       dd.r += o.value || 0;

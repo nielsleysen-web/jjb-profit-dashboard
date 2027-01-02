@@ -15,8 +15,8 @@ const ui = {
   input: { padding: "8px 12px", borderRadius: "10px", border: "1px solid #e2e6ec", fontSize: "13px", minWidth: "260px" },
 };
 const eur = (v) => (v == null ? "—" : `€${Number(v).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-const fmtD = (s) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "—");
-const fmtDT = (s) => (s ? new Date(s).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+const fmtD = (s) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "America/New_York" }) : "—");
+const fmtDT = (s) => (s ? new Date(s).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/New_York" }) : "—");
 const ago = (s) => { if (!s) return "never"; const d = Math.floor((Date.now() - Date.parse(s)) / 86400000); return d === 0 ? "today" : d === 1 ? "yesterday" : `${d} d ago`; };
 const STATUS = { trial: ["Trial", "#fef9c3", "#854d0e"], active: ["Paying", "#dcfce7", "#166534"], canceled: ["Cancelled", "#f1f5f9", "#64748b"], problem: ["Payment issue", "#fee2e2", "#991b1b"], paused: ["Paused", "#e0e7ff", "#3730a3"] };
 const Pill = ({ s, stop }) => { const [t, bg, fg] = STATUS[s] || [s, "#f1f5f9", "#64748b"]; return <span style={{ background: bg, color: fg, fontWeight: 700, fontSize: "11px", padding: "3px 8px", borderRadius: "999px" }}>{t}{stop ? " · ends" : ""}</span>; };
@@ -265,7 +265,7 @@ function Suggestions({ brand }) {
       {list && list.length === 0 && <div style={{ color: "#8a92a3", fontSize: "13px" }}>No ideas submitted yet.</div>}
       {list && list.map((s, i) => (
         <div key={i} style={{ padding: "10px 0", borderTop: i ? "1px solid #f1f3f6" : "none", fontSize: "13.5px" }}>
-          <div style={{ color: "#8a92a3", fontSize: "12px", marginBottom: "3px" }}>{new Date(s.at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · <b style={{ color: "#0f172a" }}>{s.name || s.email}</b> · {s.email}{s.page ? ` · ${s.page}` : ""}</div>
+          <div style={{ color: "#8a92a3", fontSize: "12px", marginBottom: "3px" }}>{new Date(s.at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" , timeZone: "America/New_York" })} · <b style={{ color: "#0f172a" }}>{s.name || s.email}</b> · {s.email}{s.page ? ` · ${s.page}` : ""}</div>
           <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{s.text}</div>
         </div>
       ))}

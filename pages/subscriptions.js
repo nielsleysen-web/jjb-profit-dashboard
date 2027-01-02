@@ -17,8 +17,8 @@ const ui = {
 };
 const eur = (v, d = 2) => (v == null ? "—" : `€${Number(v).toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d })}`);
 const pct = (v, d = 1) => (v == null ? "—" : `${(v * 100).toFixed(d)}%`);
-const fmtD = (s) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "—");
-const fmtDY = (s) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" }) : "—");
+const fmtD = (s) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "America/New_York" }) : "—");
+const fmtDY = (s) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit", timeZone: "America/New_York" }) : "—");
 
 const RANGES = [["today", "Today"], ["yesterday", "Yesterday"], ["7", "7 days"], ["28", "28 days"], ["all", "Since launch"]];
 const STATUS = { trial: ["Trial", "#fef9c3", "#854d0e"], active: ["Paying", "#dcfce7", "#166534"], canceled: ["Cancelled", "#f1f5f9", "#64748b"], problem: ["Payment issue", "#fee2e2", "#991b1b"], paused: ["Paused", "#e0e7ff", "#3730a3"] };
@@ -54,8 +54,8 @@ function Change({ now, prev }) {
   return <Chip tone={d >= 0 ? "green" : "red"}>{d >= 0 ? "↗" : "↘"} {Math.abs(d * 100).toFixed(1)}%</Chip>;
 }
 const num1 = (v) => Number(v).toLocaleString("en-GB", { maximumFractionDigits: 1 });
-const fmtT = (s) => (s ? new Date(s).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" }) : "—");
-const fmtDT = (s) => (s ? `${new Date(s).toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "Europe/Brussels" })} ${fmtT(s)}` : "—");
+const fmtT = (s) => (s ? new Date(s).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "America/New_York" }) : "—");
+const fmtDT = (s) => (s ? `${new Date(s).toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "America/New_York" })} ${fmtT(s)}` : "—");
 
 /* Chart: total revenue (front end + rebills, green) with the rebills behind it (blue); for a single day the day before is dotted
    and triangles mark charges still scheduled for today. */
@@ -71,7 +71,7 @@ function RebillChart({ chart, live }) {
   const x = (i) => PAD.left + (pts.length > 1 ? (i / (pts.length - 1)) * iw : iw / 2);
   const y = (v) => PAD.top + ih - (Math.min(v, nice) / nice) * ih;
   const path = (arr, key) => arr.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join(" ");
-  const nowHour = live && isHour ? parseInt(new Date().toLocaleString("en-GB", { timeZone: "Europe/Brussels", hour: "2-digit", hourCycle: "h23" }), 10) : null;
+  const nowHour = live && isHour ? parseInt(new Date().toLocaleString("en-GB", { timeZone: "America/New_York", hour: "2-digit", hourCycle: "h23" }), 10) : null;
   const upto = nowHour != null ? pts.slice(0, nowHour + 1) : pts; // live: only draw up to the current hour
   const label = (l) => (isHour ? l : new Date(`${l}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }));
   const step = isHour ? 3 : Math.max(1, Math.ceil(pts.length / 10));
@@ -121,7 +121,7 @@ function BigTile({ label, value, valueColor, children }) {
   );
 }
 
-// Rebills due today (Brussels): scheduled, paid and failed — always today, whatever period is selected
+// Rebills due today (Miami): scheduled, paid and failed — always today, whatever period is selected
 const DUE = { scheduled: ["Scheduled", "amber"], processing: ["Processing", "blue"], paid: ["✓ Paid", "green"], failed: ["✗ Failed", "red"], cancelled: ["Cancelled", "gray"], paused: ["Paused", "gray"] };
 function DueToday({ rows }) {
   const open = rows.filter((r) => r.type === "scheduled" || r.type === "processing");
@@ -321,7 +321,7 @@ function RetryStrip({ r }) {
 /* ---------- Retries per date: pick a day (default today) → what is/was retried and what came in ---------- */
 const addD = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const RES = { paid: ["Paid", "#15803d", "#ecfdf3"], failed: ["Failed again", "#b91c1c", "#fef2f2"], scheduled: ["Scheduled", "#b45309", "#fffbeb"] };
-const hhmm = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" });
+const hhmm = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "America/New_York" });
 function DayRetries({ f }) {
   const pd = f.perDay, r = f.retries || {};
   const [sel, setSel] = useState(pd.today);
@@ -463,7 +463,7 @@ export default function Subscriptions() {
   useEffect(() => { try { if (localStorage.getItem("jj-members-open") === "1") setListOpen(true); } catch {} }, []);
   const toggleList = () => setListOpen((v) => { try { localStorage.setItem("jj-members-open", v ? "0" : "1"); } catch {} return !v; });
   const [clock, setClock] = useState("");
-  useEffect(() => { const t = () => setClock(new Date().toLocaleTimeString("en-GB", { timeZone: "Europe/Brussels" })); t(); const i = setInterval(t, 1000); return () => clearInterval(i); }, []);
+  useEffect(() => { const t = () => setClock(new Date().toLocaleTimeString("en-GB", { timeZone: "America/New_York" })); t(); const i = setInterval(t, 1000); return () => clearInterval(i); }, []);
 
   // Fast first paint: the shared cache (≤ 30 min old) shows right away, then a live update replaces it in the background
   const [updating, setUpdating] = useState(false);
@@ -520,7 +520,7 @@ export default function Subscriptions() {
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}><span style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155" }}>Rebill revenue {isHour ? "per hour" : "per day"}</span>{cmp && <Change now={k.rebillRevenue.period} prev={cmp.rebillRevenue} />}</div>
                 <div style={{ fontSize: "20px", fontWeight: 700, letterSpacing: "-0.4px", marginTop: "2px" }}>{eur(k.rebillRevenue.period)} <span style={{ fontSize: "13px", fontWeight: 700, color: "#16a34a" }}>· total revenue {eur(k.revenue)}</span>{cmp && <span style={{ marginLeft: "6px" }}><Change now={k.revenue} prev={cmp.revenue} /></span>}</div>
-                <div style={{ fontSize: "11.5px", color: "#8a92a3", marginTop: "3px" }}>🕐 Store time {clock} (Brussels) · {k.rebillRevenue.count} rebill{k.rebillRevenue.count === 1 ? "" : "s"} paid · {k.failed.count} failed{live ? ` · ${k.due.open} scheduled today` : ""} · {k.frontEnd.count} front-end order{k.frontEnd.count === 1 ? "" : "s"}</div>
+                <div style={{ fontSize: "11.5px", color: "#8a92a3", marginTop: "3px" }}>🕐 Store time {clock} (Miami) · {k.rebillRevenue.count} rebill{k.rebillRevenue.count === 1 ? "" : "s"} paid · {k.failed.count} failed{live ? ` · ${k.due.open} scheduled today` : ""} · {k.frontEnd.count} front-end order{k.frontEnd.count === 1 ? "" : "s"}</div>
               </div>
               <span style={{ fontSize: "11px", color: "#8a92a3", textAlign: "right", lineHeight: 1.7 }}>
                 net rebill profit: <b style={{ color: k.rebillNet >= 0 ? "#16a34a" : "#dc2626" }}>{eur(k.rebillNet)}</b>

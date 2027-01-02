@@ -19,9 +19,10 @@ const fmtInt = (v) => Number(v || 0).toLocaleString();
 const pct = (num, den) => (den > 0 ? `${((num / den) * 100).toFixed(1)}%` : "—");
 const iso = (d) => d.toISOString().slice(0, 10);
 
-/* Presets → {from, to} in UTC-dagen (zelfde kalender als de tellers) */
+/* Presets → {from, to} in Miami-dagen (zelfde kalender als de tellers) */
 function presetRange(key) {
-  const now = new Date();
+  // "nu" als de Miami-datum om 12:00 UTC: de UTC-rekenregels hieronder geven dan Miami-dagen
+  const now = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())}T12:00:00Z`);
   const today = iso(now);
   const dayMs = 86400000;
   if (key === "today") return { from: today, to: today };

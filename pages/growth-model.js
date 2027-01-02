@@ -143,7 +143,7 @@ export default function GrowthModel() {
         <h1 style={{ margin: 0, fontSize: "24px", fontWeight: 700, letterSpacing: "-0.5px" }}>📈 Growth Model</h1>
         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
           <span style={{ fontSize: "12px", color: "#8a92a3" }}>
-            Data: {fmtDay(data.windowFrom)} – {fmtDay(data.windowTo)} · built {new Date(data.generatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+            Data: {fmtDay(data.windowFrom)} – {fmtDay(data.windowTo)} · built {new Date(data.generatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" , timeZone: "America/New_York" })}
           </span>
           <button
             onClick={() => load(true)}

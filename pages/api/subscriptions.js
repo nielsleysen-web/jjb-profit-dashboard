@@ -6,7 +6,7 @@
 //   Shopify  → front-end orders (tag subscription-frontend): omzet, refunds, fees, COGS, campagne-id
 //   Meta     → ad spend van de campagnes achter die orders (jjb_campaign_id) + optionele keywords
 //
-// GET ?range=today|yesterday|7|28|all   (dagen in Europe/Brussels)
+// GET ?range=today|yesterday|7|28|all   (dagen in Miami-tijd, America/New_York)
 // Levert: kpis, compare (dag ervoor), chart (per uur bij één dag, anders per dag), cycleRows (rebills per cyclus),
 // events (geslaagd/mislukt/gepland), cohorten en de ledenlijst.
 // Env (allemaal al aanwezig): STRIPE_SECRET_KEY, PAYPAL_*, SHOPIFY_*, META_ACCESS_TOKEN, META_AD_ACCOUNT_IDS
@@ -36,7 +36,7 @@ function getSession(req) {
   try { const p = JSON.parse(Buffer.from(body, "base64url").toString()); return p.exp && p.exp > Date.now() ? p : null; } catch { return null; }
 }
 
-const TZ = "Europe/Brussels";
+const TZ = "America/New_York"; // Miami-tijd, zoals de rest van het dashboard (2 jan 2027; was Europe/Brussels)
 const PRICE = MEMBERSHIP.price / 100;
 const priceOf = (m) => (m && Number.isFinite(m.price) ? m.price : PRICE); // per lid: na een geslaagde laatste retry kan het €29,95 zijn
 const sumPrice = (list) => list.reduce((a, m) => a + priceOf(m), 0);
@@ -59,7 +59,7 @@ function period(range) {
   if (range === "all") return { from: "2026-01-01", to: today };
   return { from: today, to: today };
 }
-// ms-grenzen van een lokale dag (Brussel) — offset bepalen via Intl
+// ms-grenzen van een lokale dag (Miami) — offset bepalen via Intl
 function dayBounds(from, to) {
   const offsetMs = (s) => {
     const d = new Date(`${s}T12:00:00Z`);

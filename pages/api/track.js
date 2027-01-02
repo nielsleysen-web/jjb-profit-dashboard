@@ -48,7 +48,7 @@ export default async function handler(req, res) {
     const pg = String(b?.pg || "").replace(/[^\w-]/g, "").slice(0, 24); // Funnelish pageid = A/B-variant
     const upg = b?.upg ? 1 : 0;
 
-    const d = new Date().toISOString().slice(0, 10); // UTC-dag
+    const d = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); // Miami-dag (sinds 2 jan 2027; daarvoor UTC-dag)
     const base = `fm:${d}:${h}:${p}`;
     const cmds = [
       ["INCR", `${base}:${t}`],
