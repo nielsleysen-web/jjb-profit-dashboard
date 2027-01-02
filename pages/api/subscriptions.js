@@ -301,10 +301,19 @@ async function paypalData(ids) {
 
 /* ---------------- Meta: spend van de subscription-campagnes ---------------- */
 let metaCache = { key: "", at: 0, data: null };
-async function metaSpend(from, to, campaignIds, keywords) {
+async function metaSpend(from, to, campaignIds, keywords, allowStale = false) {
   const token = process.env.META_ACCESS_TOKEN;
   const key = `${from}:${to}:${campaignIds.size}:${keywords.join()}`;
   if (metaCache.data && metaCache.key === key && Date.now() - metaCache.at < 120000) return metaCache.data;
+  // Gedeelde cache (Redis): de eerste weergave (allowStale) wacht niet op Meta, een gewone oproep gebruikt hem tot 2 min
+  const rKey = `cache:subs:meta:${from}:${to}`;
+  if (storeConfigured()) {
+    try {
+      const v = await redis(["GET", rKey]);
+      const c = v ? JSON.parse(v) : null;
+      if (c && c.data && (allowStale || (c.key === key && Date.now() - c.at < 120000))) return c.data;
+    } catch {}
+  }
   const empty = { total: 0, daily: {}, campaigns: [], configured: !!token };
   if (!token) return empty;
   const accounts = (process.env.META_AD_ACCOUNT_IDS || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -327,6 +336,7 @@ async function metaSpend(from, to, campaignIds, keywords) {
   }));
   const data = { total, daily, campaigns: Object.values(campaigns), configured: true };
   metaCache = { key, at: Date.now(), data };
+  if (storeConfigured()) { try { await redis(["SET", rKey, JSON.stringify({ key, at: Date.now(), data }), "EX", String(2 * 86400)]); } catch {} }
   return data;
 }
 
@@ -334,13 +344,19 @@ async function metaSpend(from, to, campaignIds, keywords) {
 // Building everything live takes long (all Stripe subscriptions + invoices + charges, every PayPal subscription,
 // Shopify orders). The result is the same for every range → computed once, shared by all users and by /api/members.
 const RAW_KEY = "cache:subs:raw:v2";
-async function loadRaw(maxAgeMs) {
-  if (maxAgeMs > 0 && storeConfigured()) {
+const DIRTY_KEY = "cache:subs:dirty"; // tijdstip van de laatste wijziging via het ledenportaal (de cache is dan verouderd, maar blijft bruikbaar voor de eerste weergave)
+const CACHE_TTL = String(7 * 86400);
+// allowStale (?stale=1, alleen de Membership-pagina): geeft de laatste cache meteen terug, hoe oud ook, met stale: true
+// als hij ouder is dan 60 s of er sindsdien iets is gewijzigd → de pagina toont hem direct en haalt daarna live op.
+async function loadRaw(maxAgeMs, allowStale = false) {
+  if ((maxAgeMs > 0 || allowStale) && storeConfigured()) {
     try {
-      const v = await redis(["GET", RAW_KEY]);
+      const [v, dirtyAt] = await Promise.all([redis(["GET", RAW_KEY]), redis(["GET", DIRTY_KEY]).catch(() => null)]);
       if (v) {
         const o = JSON.parse(zlib.gunzipSync(Buffer.from(v, "base64")).toString());
-        if (Date.now() - o.at < maxAgeMs) return { ...o, cached: true };
+        const age = Date.now() - o.at, dirty = Number(dirtyAt || 0) > o.at;
+        if (allowStale) return { ...o, cached: true, stale: dirty || age > 60000 };
+        if (age < maxAgeMs && !dirty) return { ...o, cached: true };
       }
     } catch (e) { console.warn("subscriptions cache read:", e.message); }
   }
@@ -350,7 +366,7 @@ async function loadRaw(maxAgeMs) {
   const [st, py] = await Promise.all([stP, paypalData(paypalIds)]);
   const o = { at: Date.now(), orders, st, py };
   if (storeConfigured()) {
-    try { await redis(["SET", RAW_KEY, zlib.gzipSync(JSON.stringify(o)).toString("base64"), "EX", "3600"]); }
+    try { await redis(["SET", RAW_KEY, zlib.gzipSync(JSON.stringify(o)).toString("base64"), "EX", CACHE_TTL]); }
     catch (e) { console.warn("subscriptions cache write:", e.message); }
   }
   return { ...o, cached: false };
@@ -382,11 +398,12 @@ export default async function handler(req, res) {
     // Raw data (Shopify + Stripe + PayPal) comes from a short-lived shared cache: ?cached=1 accepts up to 30 min old
     // (instant first paint), a normal call up to 60 s, ?fresh=1 always live
     const maxAge = req.query.fresh === "1" ? 0 : req.query.cached === "1" ? 30 * 60000 : 60000;
-    const raw = await loadRaw(maxAge);
+    const allowStale = req.query.stale === "1" && req.query.fresh !== "1"; // eerste weergave van de Membership-pagina: laatste cache, hoe oud ook
+    const raw = await loadRaw(maxAge, allowStale);
     const { orders, st, py } = raw;
     const campaignIds = new Set(Object.values(orders).map((o) => o.campaignId).filter(Boolean));
     const keywords = (process.env.SUB_CAMPAIGN_KEYWORDS || "").toLowerCase().split(",").map((k) => k.trim()).filter(Boolean);
-    const meta = await metaSpend(from, to, campaignIds, keywords);
+    const meta = await metaSpend(from, to, campaignIds, keywords, allowStale);
 
     // Stripe-rebills aan leden hangen
     const bySub = {};
@@ -722,7 +739,7 @@ export default async function handler(req, res) {
     };
 
     const storeHandle = (process.env.SHOPIFY_STORE_URL || "").replace(".myshopify.com", "");
-    return res.status(200).json({ success: true, range, from, to, price: PRICE, storeHandle, kpis, compare, chart, cycleRows, events, eventsTotal, dueToday, series: Object.values(days), cycles: cyclesOut, members, upcoming, dunning, dunningSummary, failed30, cachedAt: iso(raw.at), cached: !!raw.cached, generatedAt: iso(now) });
+    return res.status(200).json({ success: true, range, from, to, price: PRICE, storeHandle, kpis, compare, chart, cycleRows, events, eventsTotal, dueToday, series: Object.values(days), cycles: cyclesOut, members, upcoming, dunning, dunningSummary, failed30, cachedAt: iso(raw.at), cached: !!raw.cached, stale: !!raw.stale, generatedAt: iso(now) });
   } catch (e) {
     console.error("subscriptions:", e.message);
     return res.status(500).json({ success: false, error: e.message });

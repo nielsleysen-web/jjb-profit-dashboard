@@ -465,21 +465,27 @@ export default function Subscriptions() {
   const [clock, setClock] = useState("");
   useEffect(() => { const t = () => setClock(new Date().toLocaleTimeString("en-GB", { timeZone: "America/New_York" })); t(); const i = setInterval(t, 1000); return () => clearInterval(i); }, []);
 
-  // Fast first paint: the shared cache (≤ 30 min old) shows right away, then a live update replaces it in the background
+  // Fast first paint: the last shared cache shows right away (whatever its age), then a live update replaces it in the background
   const [updating, setUpdating] = useState(false);
   const seq = useRef(0);
+  const livePending = useRef(null); // one heavy live fetch at a time: a second one waits and then reads the fresh cache
   const load = (r, { fresh = false } = {}) => {
     const id = ++seq.current;
     const get = (q) => fetch(`/api/subscriptions?range=${r}${q}`).then((x) => x.json());
-    const live = (q) => { setUpdating(true); get(q).then((d) => { if (id === seq.current) { if (d.success) setData(d); else if (fresh) setErr(d.error || "Error"); } }).catch(() => {}).finally(() => { if (id === seq.current) setUpdating(false); }); };
+    const live = (q) => {
+      setUpdating(true);
+      const p = livePending.current ? livePending.current.catch(() => {}).then(() => get(q)) : get(q);
+      livePending.current = p;
+      p.then((d) => { if (id === seq.current) { if (d.success) setData(d); else if (fresh) setErr(d.error || "Error"); } }).catch(() => {}).finally(() => { if (livePending.current === p) livePending.current = null; if (id === seq.current) setUpdating(false); });
+    };
     setErr("");
     if (fresh) return live("&fresh=1");
     setData(null);
-    get("&cached=1").then((d) => {
+    get("&stale=1").then((d) => {
       if (id !== seq.current) return;
       if (!d.success) { setErr(d.error || "Error"); return; }
       setData(d);
-      if (d.cached && Date.now() - Date.parse(d.cachedAt) > 60000) live("");
+      if (d.cached && (d.stale || Date.now() - Date.parse(d.cachedAt) > 60000)) live("");
     }).catch((e) => { if (id === seq.current) setErr(e.message); });
   };
   useEffect(() => { load(range); }, [range]);
@@ -501,7 +507,7 @@ export default function Subscriptions() {
   return (
     <div style={ui.page}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "22px" }}>
-        <div><h1 style={{ fontSize: "22px", fontWeight: 800, margin: 0 }}>Membership</h1><div style={{ fontSize: "12.5px", color: "#8a92a3", marginTop: "3px" }}>Health For Life · 7-day trial, then {eur(data?.price ?? 49)} every 28 days{data ? ` · data from ${new Date(data.cachedAt || data.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}{updating ? " · updating…" : ""}</div></div>
+        <div><h1 style={{ fontSize: "22px", fontWeight: 800, margin: 0 }}>Membership</h1><div style={{ fontSize: "12.5px", color: "#8a92a3", marginTop: "3px" }}>Health For Life · 7-day trial, then {eur(data?.price ?? 49)} every 28 days{data ? ` · data from ${fmtDT(data.cachedAt || data.generatedAt)}` : ""}{updating ? " · updating…" : ""}</div></div>
         <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
           {RANGES.map(([x, l]) => <button key={x} style={ui.btn(range === x)} onClick={() => setRange(x)}>{l}</button>)}
           <span style={{ width: "1px", height: "20px", background: "#e2e6ec", margin: "0 6px" }} />
@@ -613,7 +619,7 @@ export default function Subscriptions() {
             </div>
             </>}
           </div>
-          <p style={{ fontSize: "11.5px", color: "#b6bdc9" }}>Live from Stripe, PayPal, Shopify (orders tagged subscription-frontend) and Meta ({k.campaigns?.length || 0} campaigns behind these orders). Period {data.from} to {data.to} · data from {new Date(data.cachedAt || data.generatedAt).toLocaleTimeString("en-GB")}{data.cached ? " (shared cache)" : ""}.</p>
+          <p style={{ fontSize: "11.5px", color: "#b6bdc9" }}>Live from Stripe, PayPal, Shopify (orders tagged subscription-frontend) and Meta ({k.campaigns?.length || 0} campaigns behind these orders). Period {data.from} to {data.to} · data from {fmtDT(data.cachedAt || data.generatedAt)}{data.cached ? " (shared cache)" : ""}.</p>
         </>
       )}
     </div>

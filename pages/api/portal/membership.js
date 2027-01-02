@@ -29,7 +29,7 @@ async function handler(req, res) {
     else if (b.action === "cancel") r = await selfCancel(m, sub, { reason: String(b.reason || ""), note: b.note });
     else if (b.action === "undoCancel") r = await selfUndoCancel(m, sub);
     else return res.status(400).json({ ok: false, error: "unknown_action" });
-    await redis(["DEL", "cache:subs:raw:v2"]).catch(() => {}); // dashboard shows the change right away
+    await redis(["SET", "cache:subs:dirty", String(Date.now()), "EX", String(7 * 86400)]).catch(() => {}); // cache is verouderd: het dashboard haalt opnieuw op, maar kan de vorige stand nog meteen tonen
     return res.status(200).json({ ok: true, ...r });
   } catch (e) {
     if (e.status && e.status < 500) return res.status(e.status).json({ ok: false, error: e.message });
